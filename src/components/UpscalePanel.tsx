@@ -8,6 +8,7 @@ import {
   modelSizeLabel,
   upscaleCover,
 } from '../lib/upscale';
+import type { Backend } from '../lib/upscaleCore';
 import '../upscale.css';
 
 interface Props {
@@ -19,13 +20,31 @@ interface Props {
 
 type Run =
   | { state: 'idle' }
-  | { state: 'running'; scale: 2 | 4; fraction: number; slow: boolean; started: number }
+  | {
+      state: 'running';
+      scale: 2 | 4;
+      fraction: number;
+      backend: Backend | null;
+      started: number;
+      /** time and progress when the first tile finished (the model warm-up is excluded from the estimate) */
+      t1: number | null;
+      f1: number;
+    }
   | { state: 'done'; text: string }
   | { state: 'error'; text: string };
 
-function formatTime(s: number): string {
+export function formatTime(s: number): string {
   if (s < 60) return `${Math.max(1, Math.round(s))} s`;
-  return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
+}
+
+/** Seconds left, from the speed since the first tile finished; null until there's enough to go on */
+export function timeLeft(now: number, fraction: number, t1: number | null, f1: number): number | null {
+  if (t1 === null || fraction >= 1) return null;
+  const done = fraction - f1;
+  if (done < 0.02 || now - t1 < 2000) return null;
+  return ((now - t1) / 1000 / done) * (1 - fraction);
 }
 
 export function UpscalePanel({ cover, printedCoverMm, onUpscaled }: Props) {
@@ -68,14 +87,21 @@ export function UpscalePanel({ cover, printedCoverMm, onUpscaled }: Props) {
     abortRef.current = ac;
     setNow(Date.now());
     const shown = chooseScale(cover.width, cover.height, mobile, scale)?.scale ?? scale;
-    setRun({ state: 'running', scale: shown, fraction: 0, slow: false, started: Date.now() });
+    setRun({ state: 'running', scale: shown, fraction: 0, backend: null, started: Date.now(), t1: null, f1: 0 });
     try {
       const r = await upscaleCover(cover.bytes, cover.mime, {
         scale,
         signal: ac.signal,
         isMobile: mobile,
-        onProgress: (fraction) => setRun((s) => (s.state === 'running' ? { ...s, fraction } : s)),
-        onBackend: (b) => setRun((s) => (s.state === 'running' ? { ...s, slow: b === 'cpu' } : s)),
+        onProgress: (fraction) =>
+          setRun((s) =>
+            s.state !== 'running'
+              ? s
+              : s.t1 === null && fraction > 0
+                ? { ...s, fraction, t1: Date.now(), f1: fraction }
+                : { ...s, fraction },
+          ),
+        onBackend: (backend) => setRun((s) => (s.state === 'running' ? { ...s, backend } : s)),
       });
       if (ac.signal.aborted) return;
       producedRef.current = r.bytes;
@@ -116,7 +142,7 @@ export function UpscalePanel({ cover, printedCoverMm, onUpscaled }: Props) {
 
   const pct = run.state === 'running' ? Math.round(run.fraction * 100) : 0;
   const elapsed = run.state === 'running' ? (now - run.started) / 1000 : 0;
-  const remaining = run.state === 'running' && run.fraction > 0.03 ? (elapsed / run.fraction) * (1 - run.fraction) : null;
+  const remaining = run.state === 'running' ? timeLeft(now, run.fraction, run.t1, run.f1) : null;
 
   return (
     <div className="upscale">
@@ -160,17 +186,28 @@ export function UpscalePanel({ cover, printedCoverMm, onUpscaled }: Props) {
           </div>
           <div className="upscale-status" aria-live="polite">
             <span>
-              {run.fraction === 0 ? 'Loading the AI model…' : `Upscaling ${run.scale}×… ${pct}%`}
+              {run.fraction === 0
+                ? run.backend
+                  ? 'Starting…'
+                  : 'Loading the AI model…'
+                : `Upscaling ${run.scale}×… ${pct}%`}
             </span>
             <span className="upscale-time">
               {formatTime(elapsed)}
-              {remaining !== null ? ` · about ${formatTime(remaining)} left` : ''}
+              {remaining !== null ? ` · about ${formatTime(remaining)} left` : run.fraction > 0 ? ' · working out the time left…' : ''}
             </span>
           </div>
-          {run.slow && (
+          {run.backend === 'wasm' && (
+            <p className="upscale-msg warn" role="status">
+              Your browser isn’t using the graphics chip, so this runs on the processor and takes a few minutes. Same
+              quality, just slower. It’s fastest in Chrome or Edge, or with hardware acceleration turned on in your
+              browser’s settings.
+            </p>
+          )}
+          {run.backend === 'cpu' && (
             <p className="upscale-msg warn" role="alert">
-              This device can’t use its graphics chip (no WebGL), so this will be very slow — possibly
-              much more than 10 minutes. A computer with an up-to-date browser is much faster.
+              This browser can’t use the graphics chip or the fast processor mode, so this will be very slow, possibly
+              much more than 10 minutes. An up-to-date Chrome or Edge is much faster.
             </p>
           )}
           <button type="button" className="upscale-cancel" onClick={cancel}>

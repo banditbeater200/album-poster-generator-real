@@ -2,7 +2,7 @@
  * One-click AI upscaling of the album cover, entirely in the browser (free, no account).
  *
  * Nothing heavy is loaded until upscaleCover() is called: TF.js, UpscalerJS and the ESRGAN
- * model are pulled in by a Web Worker (or, if the browser can't run WebGL in a worker, by a
+ * model are pulled in by a Web Worker (or, when only the page itself has WebGL, by a
  * dynamic import on the main thread that yields between tiles).
  */
 import { effectiveDpi } from './dpi';
@@ -90,7 +90,7 @@ export interface UpscaleOptions {
   scale: 2 | 4;
   onProgress?(fraction: number): void;
   signal?: AbortSignal;
-  /** 'cpu' means no WebGL: it will be very slow */
+  /** which engine runs: 'wasm' / 'cpu' mean no graphics chip (slower) */
   onBackend?(backend: Backend): void;
   /** Defaults to isMobileDevice() */
   isMobile?: boolean;
@@ -135,6 +135,25 @@ async function encode(c: OffscreenCanvas | HTMLCanvasElement, mime: string): Pro
   return new Promise((resolve, reject) =>
     c.toBlob((b) => (b ? resolve(b) : reject(new Error('out of memory: could not encode the image'))), mime, 0.95),
   );
+}
+
+/** `?engine=wasm` (or webgl / cpu) in the address forces one engine, for testing */
+function engineOverride(): Backend[] | undefined {
+  if (typeof location === 'undefined') return undefined;
+  const e = new URLSearchParams(location.search).get('engine');
+  return e === 'webgl' || e === 'wasm' || e === 'cpu' ? [e] : undefined;
+}
+
+/** Can the page itself use WebGL? */
+function mainCanUseWebgl(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
 }
 
 /** Can tfjs use WebGL inside a worker? (needs OffscreenCanvas + WebGL2) */
@@ -232,11 +251,17 @@ export async function upscaleCover(bytes: Uint8Array, mime: string, opts: Upscal
     scale: plan.scale,
     hasAlpha,
     modelUrl: new URL(modelJsonPath(import.meta.env.BASE_URL, plan.scale), location.href).href,
-    tile: isMobile ? 128 : 192,
+    // 192-px tiles (224 with context) come back black from WebGL with the 4× model on some
+    // graphics chips; 160 is safe and barely slower. Every tile is checked anyway (upscaleCore).
+    tile: isMobile ? 128 : 160,
+    engines: engineOverride(),
   };
 
   opts.onProgress?.(0);
-  const out = workerCanUseWebgl() ? await runInWorker(input, opts) : await runOnMainThread(input, opts);
+  // The worker keeps the page smooth and can use WebGL or WebAssembly. Only when the page
+  // has WebGL but a worker can't (older Safari) is the main thread faster.
+  const inWorker = typeof Worker !== 'undefined' && (workerCanUseWebgl() || !mainCanUseWebgl());
+  const out = inWorker ? await runInWorker(input, opts) : await runOnMainThread(input, opts);
   if (signal?.aborted) throw abortError();
 
   const outMime = hasAlpha ? 'image/png' : 'image/jpeg';
