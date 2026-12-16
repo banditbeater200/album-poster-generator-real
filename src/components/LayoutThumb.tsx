@@ -40,6 +40,25 @@ const SHAPES: Record<string, ReactNode> = {
       {footer(8, 64, 34)}
     </>
   ),
+  spotify: (
+    <>
+      <rect x={0} y={0} width={50} height={70} opacity={0.22} />
+      {cover(3, 3, 44)}
+      {lines(4, 51, 18, 7, 2)}
+      <rect x={27} y={51} width={19} height={2.2} opacity={T} />
+      <rect x={33} y={54.4} width={13} height={2.2} opacity={T} />
+      <rect x={38} y={58} width={8} height={0.9} opacity={L} />
+      <circle cx={27.6} cy={62} r={1.1} opacity={0.8} />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+        <rect key={i} x={29.6 + i * 1.5} y={62 - (0.5 + ((i * 7) % 5) * 0.2)} width={0.8} height={1 + ((i * 7) % 5) * 0.4} opacity={0.8} />
+      ))}
+      <g opacity={0.8}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect key={i} x={26.5 + i * 3.9} y={64.5} width={3.9} height={3.3} opacity={0.4 + i * 0.13} />
+        ))}
+      </g>
+    </>
+  ),
   edge: (
     <>
       {cover(0, 0, 50, 32)}

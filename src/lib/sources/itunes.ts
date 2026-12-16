@@ -68,10 +68,15 @@ export async function fetchItunesAlbum(id: string, signal?: AbortSignal): Promis
   const data = await fetchJson<{ results: ItunesResult[] }>(url, { source: 'itunes', signal, timeoutMs: 12000 });
   const col = data.results.find((r): r is ItunesCollection => r.wrapperType === 'collection');
   if (!col) throw new Error('iTunes did not return this album');
-  const tracks = data.results
+  const songs = data.results
     .filter((r): r is ItunesTrack => r.wrapperType === 'track')
-    .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber)
-    .map((t) => ({ title: t.trackName, durationMs: t.trackTimeMillis }));
+    .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
+  const multiDisc = new Set(songs.map((t) => t.discNumber)).size > 1;
+  const tracks = songs.map((t) => ({
+    title: t.trackName,
+    durationMs: t.trackTimeMillis,
+    ...(multiDisc && t.discNumber ? { disc: t.discNumber } : {}),
+  }));
   return {
     data: {
       title: col.collectionName,

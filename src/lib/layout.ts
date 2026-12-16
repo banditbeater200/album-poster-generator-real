@@ -53,7 +53,70 @@ export type Prim =
    * to the rect's aspect ratio (a square rect gives a centred square crop).
    */
   | { type: 'cover'; x: number; y: number; w: number; h: number; fill: string; role?: string }
-  | { type: 'spotify'; x: number; y: number; w: number; h: number; fill: string; code: SpotifyCode };
+  | { type: 'spotify'; x: number; y: number; w: number; h: number; fill: string; code: SpotifyCode }
+  /**
+   * A generated raster drawn stretched to exactly this rect (see src/lib/posterImages.ts for the
+   * keys: 'sf-blur', 'ramp-v:#rrggbb', 'ramp-h:#rrggbb'). Without the image, renderers fill `fill`.
+   */
+  | {
+      type: 'bgimage'; x: number; y: number; w: number; h: number; key: string; fill: string; role?: string;
+      /** 0–1, default 1 */
+      opacity?: number;
+    }
+  /**
+   * A vector path. `d` is in millimetres relative to (x, y); w × h is its bounding box. Filled with
+   * the nonzero rule (sub-paths wound the other way are holes).
+   */
+  | { type: 'path'; x: number; y: number; w: number; h: number; d: string; fill: string; role?: string }
+  /** Texture overlay over the whole page, image key 'texture', tiled every `tileMm` */
+  | {
+      type: 'texture'; x: number; y: number; w: number; h: number; opacity: number;
+      blend: 'multiply' | 'screen' | 'overlay' | 'soft-light'; tileMm: number; role?: string;
+    }
+  /** The user's sticker / logo, image key 'sticker', drawn stretched to the rect (keeps its alpha) */
+  | { type: 'sticker'; x: number; y: number; w: number; h: number; role?: string };
+
+/** Spotify style options + what the cover analysis found (see layouts/spotify.ts). */
+export interface SpotifyStyleInput {
+  background: 'blur' | 'full' | 'fade' | 'solid';
+  darken: number;
+  titleColor: string;
+  detailColor: string;
+  trackColor: string;
+  barsColor: string;
+  spotify: 'bars' | 'code';
+  showTracks: boolean;
+  showArtist: boolean;
+  showDate: boolean;
+  showRuntime: boolean;
+  showSpotify: boolean;
+  showSwatches: boolean;
+  /** already formatted, e.g. "August 28, 2026" */
+  date: string;
+  /** already formatted, e.g. "51:02" */
+  runtime: string;
+  /** colours sampled from the cover for this page shape; null before the cover is analysed */
+  sample: BgSample | null;
+}
+
+/** Colours measured from the cover (see src/lib/spotifyBackground.ts). */
+export interface BgSample {
+  /** average colour of the cover-filled page where the text block sits */
+  text: string;
+  /** median colour of the cover's outer edge pixels */
+  edge: string;
+  /** median colour of the cover's bottom rows / right columns */
+  bottom: string;
+  right: string;
+}
+
+/** Overlays every layout can carry (badge, sticker, texture). */
+export interface ExtrasInput {
+  advisory?: { corner: 'tl' | 'tr' | 'bl' | 'br' } | null;
+  /** centre and width in % of the trim; aspect = height / width of the image */
+  sticker?: { x: number; y: number; size: number; aspect: number } | null;
+  texture?: { opacity: number; blend: 'multiply' | 'screen' | 'overlay' | 'soft-light'; tileMm: number } | null;
+}
 
 export interface LayoutInput {
   widthMm: number;
@@ -65,11 +128,14 @@ export interface LayoutInput {
   fonts: FontPair;
   title: string;
   artist: string;
-  tracks: { title: string; duration?: string }[];
+  tracks: { title: string; duration?: string; disc?: number }[];
   footer: { label: string; value: string }[];
   spotify?: SpotifyCode | null;
   /** see src/config/layouts.ts; anything unknown draws the classic layout */
   layoutId?: string;
+  /** Spotify style settings (only read by the 'spotify' layout) */
+  sf?: SpotifyStyleInput;
+  extras?: ExtrasInput;
 }
 
 export interface TrackFit {
@@ -90,6 +156,7 @@ export interface Layout {
   footerBox: Rect;
   trackFit: TrackFit;
   items: Prim[];
+  notes?: LayoutNotes;
 }
 
 /** What a layout design produces, in trim coordinates (0,0 = top-left of the trimmed poster). */
@@ -104,6 +171,13 @@ export interface LayoutParts {
   trackBox: Rect;
   footerBox: Rect;
   fit: TrackFit;
+  /** extra information for the UI (e.g. Spotify style colour picks that fell back to Auto) */
+  notes?: LayoutNotes;
+}
+
+export interface LayoutNotes {
+  /** Spotify style text colours that were too hard to read and use Auto instead */
+  sfFallback?: ('title' | 'detail' | 'track' | 'bars')[];
 }
 
 const ELLIPSIS = '…';
@@ -375,6 +449,12 @@ function compose(m: Metrics, input: LayoutInput, coverSide: number, unit: number
 
 /** The classic layout: centred square cover, text block below. */
 export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
+  const c = classicParts(m, input);
+  return finishLayout(input, c.safe, c.parts);
+}
+
+/** The classic layout's parts in trim coordinates, plus the clamped safe margin. */
+export function classicParts(m: Metrics, input: LayoutInput): { safe: number; parts: LayoutParts } {
   const { widthMm: W, heightMm: H } = input;
   // A safe margin eating more than half of either side leaves no room for anything
   const safe = Math.min(Math.max(0, input.safeMm), Math.min(W, H) * 0.25);
@@ -406,7 +486,7 @@ export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
     c = compose(m, input, side, unit, top);
   }
 
-  return finishLayout(input, safe, { items: c.items, cover: c.cover, trackBox: c.trackBox, footerBox: c.footerBox, fit: c.fit });
+  return { safe, parts: { items: c.items, cover: c.cover, trackBox: c.trackBox, footerBox: c.footerBox, fit: c.fit } };
 }
 
 /** Background over the whole page (bleed included), then everything shifted from trim to page coordinates. */
@@ -433,5 +513,6 @@ export function finishLayout(input: LayoutInput, safe: number, c: LayoutParts): 
     footerBox: sh(c.footerBox),
     trackFit: c.fit,
     items,
+    ...(c.notes ? { notes: c.notes } : {}),
   };
 }

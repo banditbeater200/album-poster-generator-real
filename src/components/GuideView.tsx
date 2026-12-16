@@ -159,6 +159,139 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: 'spotify',
+    title: 'Spotify-style posters, step by step',
+    body: (
+      <>
+        <p>
+          The popular “Spotify poster” look: the artwork fills the whole poster, the tracklist sits bottom left, the
+          artist and album title bottom right, with the date, running time, a Spotify logo with sound-wave bars and five
+          colour blocks from the cover.
+        </p>
+        <h4>Make one</h4>
+        <ol>
+          <li>
+            Search for the album and tap it (or open a poster from <B>My posters</B>).
+          </li>
+          <li>
+            Open the <B>Design</B> tab and, under <em>Layout</em>, tap <B>Spotify style</B>. A new{' '}
+            <em>Spotify style</em> box appears right under the layouts.
+          </li>
+          <li>
+            Pick a <strong>Background</strong> (see below). <B>Blurred cover</B> is a safe start for any album.
+          </li>
+          <li>
+            Leave <strong>Text colours</strong> on <B>Auto</B>, or tap one of the five cover colours next to Title,
+            Date &amp; time, Tracklist or Spotify bars to choose it yourself.
+          </li>
+          <li>
+            Pick a font. <em>Montserrat — geometric</em> gives the classic look.
+          </li>
+          <li>
+            Check the DPI box under the poster. If it’s yellow or red, press <B>✨ Upscale with AI</B> at the top of
+            the Design tab.
+          </li>
+          <li>
+            Download the PDF in <B>Export</B>.
+          </li>
+        </ol>
+        <h4>Background: which one to use</h4>
+        <ul>
+          <li>
+            <B>Blurred cover</B>: the cover on top, with a soft blurred copy of itself filling the rest. Works for every
+            album, like the wallpaper or starfield look.
+          </li>
+          <li>
+            <B>Full image</B>: the cover alone fills the whole poster, text on top of the picture. Best when the cover
+            has calm space at the bottom (sky, a wall, a plain colour), like a photo of someone on a swing against the
+            sky.
+          </li>
+          <li>
+            <B>Fade</B>: the cover runs edge to edge across the top and its bottom melts smoothly into a solid colour.
+          </li>
+          <li>
+            <B>Solid colour</B>: the cover on a plain colour picked from its own edge.
+          </li>
+        </ul>
+        <p>
+          <strong>Darken background</strong> (0–70 %) makes the background darker so light text stands out. With{' '}
+          <em>Full image</em> it softly darkens only the area behind the text. Raise it if the tracklist is hard to
+          read; set it to 0 for bright, airy covers.
+        </p>
+        <h4>Text colours</h4>
+        <ul>
+          <li>
+            <B>Auto</B> picks a colour from the cover that’s easy to read on the background, so a yellow title on a dark
+            starfield, or cream text on blue sky.
+          </li>
+          <li>
+            Tap a colour chip to use that cover colour instead, or the small colour box for any colour you like.
+          </li>
+          <li>
+            Title, Date &amp; time, Tracklist and Spotify bars can each have their own colour. Two colours (for
+            example a bright title, white details) usually looks best.
+          </li>
+        </ul>
+        <h4>Spotify logo and bars</h4>
+        <p>
+          While the <em>Spotify logo &amp; bars</em> switch is on, choose:
+        </p>
+        <ul>
+          <li>
+            <B>Bars</B>: the Spotify logo with a sound-wave pattern, for the look only. It can’t be scanned.
+          </li>
+          <li>
+            <B>Scannable code</B>: a real Spotify code that opens the album when scanned in the Spotify app. Paste the
+            album’s Spotify link in <B>Edit</B> first (in Spotify: ⋯ → Share → Copy link).
+          </li>
+          <li>
+            To hide the logo completely, switch off <B>Spotify logo &amp; bars</B> under <em>Show</em>.
+          </li>
+        </ul>
+        <h4>Turn parts on or off</h4>
+        <p>
+          In the Spotify style box, under <em>Show</em>, each part has its own switch: <B>Tracklist</B>, <B>Artist</B>,{' '}
+          <B>Release date</B>, <B>Running time</B>, <B>Spotify logo &amp; bars</B> and <B>Colour blocks</B>. Switch
+          off what you don’t want; the rest moves to fill the space neatly.
+        </p>
+        <h4>Extras (at the bottom of the Design tab, work with every layout)</h4>
+        <ul>
+          <li>
+            <strong>Parental Advisory badge</strong>: switch it on for explicit albums and pick <B>Top left</B>, <B>Top right</B>,{' '}
+            <B>Bottom left</B> or <B>Bottom right</B>. If it would cover text there, it moves to another corner or gets
+            smaller by itself.
+          </li>
+          <li>
+            <strong>Texture</strong>: switch on and pick <em>Paper</em>, <em>Film grain</em>, <em>Grunge</em> or{' '}
+            <em>Dust &amp; scratches</em>, then set the <em>Strength</em>. Grunge with a dark red cover gives the worn,
+            cracked look; Film grain at low strength adds a subtle print feel.
+          </li>
+          <li>
+            <strong>Sticker / logo</strong>: switch on, tap <B>Upload PNG</B> and pick an image, for example the
+            artist’s logo. Move it with the sliders or the corner buttons and set its size. A PNG with a transparent
+            background looks best.
+          </li>
+        </ul>
+        <h4>Tips for a great result</h4>
+        <ul>
+          <li>
+            In <B>Edit</B>, turn on <em>Clean titles</em> and <em>Remove “(feat. …)”</em> so the tracklist stays short and
+            tidy.
+          </li>
+          <li>Long albums automatically go into two tracklist columns.</li>
+          <li>
+            The date is shown like “August 28, 2026” and the running time like 51:02 or 2:14:13. You can change both
+            in <B>Edit</B>.
+          </li>
+          <li>
+            Making a set? Save the look with <em>Series style</em> (Design tab) and apply it to other posters in{' '}
+            <B>My posters</B>.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: 'edit',
     title: 'Edit tab: change any text',
     body: (

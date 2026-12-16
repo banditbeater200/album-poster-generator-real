@@ -1,4 +1,5 @@
 import type { Layout } from '../layout';
+import type { PosterImages } from '../posterImages';
 import { roundedRectPath } from '../spotify';
 
 /**
@@ -34,7 +35,13 @@ export interface RasterResult {
   heightPx: number;
 }
 
-async function draw(layout: Layout, cover: ImageBitmap | null, dpi: number, type: string): Promise<RasterResult> {
+async function draw(
+  layout: Layout,
+  cover: ImageBitmap | null,
+  dpi: number,
+  type: string,
+  bitmaps: Map<string, ImageBitmap>,
+): Promise<RasterResult> {
   const k = dpi / 25.4; // px per mm
   const w = Math.round(layout.pageW * k);
   const h = Math.round(layout.pageH * k);
@@ -95,6 +102,43 @@ async function draw(layout: Layout, cover: ImageBitmap | null, dpi: number, type
           ctx.fillRect(p.x, p.y, p.w, p.h);
         }
         break;
+      case 'bgimage': {
+        const bmp = bitmaps.get(p.key);
+        ctx.globalAlpha = p.opacity ?? 1;
+        if (bmp) ctx.drawImage(bmp, p.x, p.y, p.w, p.h);
+        else if (!p.key.startsWith('ramp')) {
+          ctx.fillStyle = p.fill;
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+        }
+        ctx.globalAlpha = 1;
+        break;
+      }
+      case 'path':
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = p.fill;
+        ctx.fill(new Path2D(p.d));
+        ctx.restore();
+        break;
+      case 'sticker': {
+        const bmp = bitmaps.get('sticker');
+        if (bmp) ctx.drawImage(bmp, p.x, p.y, p.w, p.h);
+        break;
+      }
+      case 'texture': {
+        const bmp = bitmaps.get('texture');
+        const pattern = bmp ? ctx.createPattern(bmp, 'repeat') : null;
+        if (!bmp || !pattern) break;
+        const s = p.tileMm / bmp.width;
+        pattern.setTransform(new DOMMatrix([s, 0, 0, p.tileMm / bmp.height, p.x, p.y]));
+        ctx.save();
+        ctx.globalAlpha = p.opacity;
+        ctx.globalCompositeOperation = p.blend;
+        ctx.fillStyle = pattern;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.restore();
+        break;
+      }
       case 'spotify': {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -124,13 +168,22 @@ export async function renderRaster(
   layout: Layout,
   coverBytes: Blob | null,
   type: 'image/png' | 'image/jpeg',
+  images?: PosterImages | null,
 ): Promise<RasterResult> {
   const cover = coverBytes ? await createImageBitmap(coverBytes) : null;
+  const bitmaps = new Map<string, ImageBitmap>();
+  for (const [key, img] of images ?? []) {
+    try {
+      bitmaps.set(key, await createImageBitmap(new Blob([img.bytes as BlobPart], { type: img.mime })));
+    } catch {
+      /* drawn as its flat fill */
+    }
+  }
   try {
     let dpi = achievableDpi(layout.pageW, layout.pageH);
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        return await draw(layout, cover, dpi, type);
+        return await draw(layout, cover, dpi, type, bitmaps);
       } catch {
         dpi = Math.floor(dpi * 0.75);
       }
@@ -138,5 +191,6 @@ export async function renderRaster(
     throw new Error('This browser could not create the image. Try the PDF instead, or use a computer.');
   } finally {
     cover?.close();
+    bitmaps.forEach((b) => b.close());
   }
 }

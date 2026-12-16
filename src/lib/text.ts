@@ -87,3 +87,32 @@ export function safeFilePart(s: string): string {
 export function exportFileName(artist: string, album: string, sizeLabel: string, ext: string): string {
   return `${safeFilePart(artist)} - ${safeFilePart(album)} - ${sizeLabel}.${ext}`;
 }
+
+/**
+ * Any common date spelling → "August 28, 2026" (US long form, as on Spotify-style posters).
+ * Accepts "2026-08-28", "28 August 2026", "August 28, 2026", "28 Aug 2026", "2026-08" ("August 2026"),
+ * "2026". Anything it can't read is returned unchanged.
+ */
+export function formatLongDate(input: string): string {
+  const s = input.trim();
+  if (!s) return '';
+  const month = (name: string) => {
+    const i = MONTHS.findIndex((m) => m.toLowerCase().startsWith(name.toLowerCase().slice(0, 3)));
+    return name.length >= 3 && i >= 0 && MONTHS[i].toLowerCase().startsWith(name.toLowerCase().replace(/\.$/, '')) ? i : -1;
+  };
+  const out = (y: string, mo: number, d?: number) => {
+    if (mo < 0 || mo > 11) return s;
+    if (d === undefined) return `${MONTHS[mo]} ${y}`;
+    if (d < 1 || d > 31) return s;
+    return `${MONTHS[mo]} ${d}, ${y}`;
+  };
+  let m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[T\s].*)?$/);
+  if (m) return out(m[1], Number(m[2]) - 1, m[3] ? Number(m[3]) : undefined);
+  m = s.match(/^(\d{1,2})\.?\s+([A-Za-z]+\.?),?\s+(\d{4})$/);
+  if (m) return month(m[2]) >= 0 ? out(m[3], month(m[2]), Number(m[1])) : s;
+  m = s.match(/^([A-Za-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/);
+  if (m) return month(m[1]) >= 0 ? out(m[3], month(m[1]), Number(m[2])) : s;
+  m = s.match(/^([A-Za-z]+\.?)\s+(\d{4})$/);
+  if (m) return month(m[1]) >= 0 ? out(m[2], month(m[1])) : s;
+  return s;
+}

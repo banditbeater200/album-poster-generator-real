@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import type { Layout } from '../lib/layout';
+import type { PosterImages } from '../lib/posterImages';
 import { roundedRectPath } from '../lib/spotify';
 
 interface Props {
@@ -6,10 +8,18 @@ interface Props {
   coverUrl?: string;
   showGuides: boolean;
   className?: string;
+  /** generated images (Spotify background, texture, sticker), see src/lib/posterImages.ts */
+  images?: PosterImages | null;
+  /**
+   * Size the element to the poster's own shape (no letterboxing) within `maxVh` of the viewport
+   * height, so full-bleed artwork never shows the element's background at the sides.
+   */
+  maxVh?: number;
 }
 
 /** Live preview: draws the layout's primitives as SVG in millimetre units. */
-export function PosterSvg({ layout, coverUrl, showGuides, className }: Props) {
+export function PosterSvg({ layout, coverUrl, showGuides, className, images, maxVh }: Props) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const { pageW, pageH, trim, safe } = layout;
   // Without guides, show the poster as it will look after trimming
   const vb = showGuides ? `0 0 ${pageW} ${pageH}` : `${trim.x} ${trim.y} ${trim.w} ${trim.h}`;
@@ -21,7 +31,15 @@ export function PosterSvg({ layout, coverUrl, showGuides, className }: Props) {
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="Poster preview"
-      style={{ fontKerning: 'none' }}
+      style={{
+        fontKerning: 'none',
+        ...(maxVh
+          ? (() => {
+              const r = showGuides ? pageW / pageH : trim.w / trim.h;
+              return { aspectRatio: `${r}`, width: `min(100%, ${(maxVh * r).toFixed(3)}vh)`, height: 'auto' };
+            })()
+          : {}),
+      }}
     >
       {layout.items.map((p, i) => {
         switch (p.type) {
@@ -66,6 +84,35 @@ export function PosterSvg({ layout, coverUrl, showGuides, className }: Props) {
                 </text>
               </g>
             );
+          case 'bgimage': {
+            const img = images?.get(p.key);
+            return img ? (
+              <image key={i} href={img.url} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" opacity={p.opacity} />
+            ) : (
+              <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} opacity={p.key.startsWith('ramp') ? 0 : p.opacity} />
+            );
+          }
+          case 'path':
+            return <path key={i} transform={`translate(${p.x} ${p.y})`} d={p.d} fill={p.fill} />;
+          case 'sticker': {
+            const img = images?.get('sticker');
+            return img ? <image key={i} href={img.url} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" /> : null;
+          }
+          case 'texture': {
+            const img = images?.get('texture');
+            if (!img) return null;
+            const id = `tex-${uid}-${i}`;
+            return (
+              <g key={i}>
+                <defs>
+                  <pattern id={id} patternUnits="userSpaceOnUse" x={p.x} y={p.y} width={p.tileMm} height={p.tileMm}>
+                    <image href={img.url} width={p.tileMm} height={p.tileMm} preserveAspectRatio="none" />
+                  </pattern>
+                </defs>
+                <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={`url(#${id})`} opacity={p.opacity} style={{ mixBlendMode: p.blend }} />
+              </g>
+            );
+          }
           case 'spotify': {
             const s = p.w / p.code.viewW;
             return (

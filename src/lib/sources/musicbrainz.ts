@@ -133,9 +133,15 @@ export async function fetchMusicBrainzAlbum(releaseGroupId: string, signal?: Abo
     signal,
   );
   const release = pickRelease(rel.releases);
-  const tracks = (release?.media ?? [])
-    .sort((a, b) => a.position - b.position)
-    .flatMap((m) => (m.tracks ?? []).map((t) => ({ title: t.title, durationMs: t.length ?? undefined })));
+  const media = (release?.media ?? []).filter((m) => m.tracks?.length).sort((a, b) => a.position - b.position);
+  const multiDisc = media.length > 1;
+  const tracks = media.flatMap((m) =>
+    (m.tracks ?? []).map((t) => ({
+      title: t.title,
+      durationMs: t.length ?? undefined,
+      ...(multiDisc ? { disc: m.position } : {}),
+    })),
+  );
   const labels = (release?.['label-info'] ?? []).map((l) => l.label?.name).filter((x): x is string => !!x);
   const genre = [...(rg.genres ?? [])].sort((a, b) => b.count - a.count)[0]?.name ?? '';
   const data: AlbumData = {

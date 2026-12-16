@@ -60,6 +60,29 @@ describe('backup', () => {
     expect(back.styles).toEqual([]);
   });
 
+  it('round-trips stickers (all embedded) and skips damaged or orphan ones', () => {
+    const stickers = new Map([
+      ['p2', { bytes: new Uint8Array([137, 80, 78, 71]), mime: 'image/png', width: 300, height: 120 }],
+      ['gone', { bytes: new Uint8Array([9]), mime: 'image/png', width: 1, height: 1 }],
+    ]);
+    const json = buildBackup([uploaded, itunes], new Map(), undefined, stickers);
+    const back = parseBackup(json);
+    expect(back.stickers.size).toBe(1);
+    expect(back.stickers.get('p2')).toEqual({ bytes: new Uint8Array([137, 80, 78, 71]), mime: 'image/png', width: 300, height: 120 });
+    const raw = JSON.parse(json);
+    raw.stickers.bad = { mime: 'image/png', base64: '***not base64***', width: 1, height: 1 };
+    raw.stickers.odd = { base64: 'AQI=', width: -4 };
+    const again = parseBackup(JSON.stringify(raw));
+    expect(again.stickers.has('bad')).toBe(false);
+    expect(again.stickers.get('odd')).toEqual({ bytes: new Uint8Array([1, 2]), mime: 'image/png', width: 0, height: 0 });
+  });
+
+  it('older backups without stickers still load', () => {
+    const json = buildBackup([uploaded], new Map());
+    expect(JSON.parse(json).stickers).toBeUndefined();
+    expect(parseBackup(json).stickers.size).toBe(0);
+  });
+
   it('base64 handles 10+ MB', () => {
     const big = randomBytes(11 * 1024 * 1024);
     const b64 = bytesToBase64(big);
