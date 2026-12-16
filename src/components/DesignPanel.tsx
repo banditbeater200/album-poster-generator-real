@@ -1,4 +1,5 @@
 import { FONT_PAIRS } from '../config/fonts';
+import { getLayout, LAYOUTS } from '../config/layouts';
 import { CUSTOM_LIMITS_CM, CUSTOM_SIZE_ID, SIZE_PRESETS } from '../config/sizes';
 import { TEMPLATES } from '../config/templates';
 import type { Cover } from '../lib/cover';
@@ -6,7 +7,9 @@ import { dpiLevel, effectiveDpi } from '../lib/dpi';
 import type { Layout } from '../lib/layout';
 import type { Design } from '../lib/model';
 import { NEUTRAL_PALETTE } from '../lib/poster';
+import { LayoutThumb } from './LayoutThumb';
 import { NumberField } from './NumberField';
+import '../layouts.css';
 
 interface Props {
   design: Design;
@@ -37,8 +40,26 @@ export function DpiBadge({ cover, layout }: { cover: Cover | null; layout: Layou
 
 export function DesignPanel({ design, onDesign, cover, layout, showGuides, onGuides }: Props) {
   const palette = cover?.palette ?? NEUTRAL_PALETTE;
+  const current = getLayout(design.layoutId);
   return (
     <div className="panel">
+      <h3>Layout</h3>
+      <div className="layout-tiles" role="group" aria-label="Poster layout">
+        {LAYOUTS.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            className={`layout-tile ${current.id === l.id ? 'on' : ''}`}
+            aria-pressed={current.id === l.id}
+            onClick={() => onDesign({ layoutId: l.id })}
+          >
+            <LayoutThumb id={l.id} />
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <p className="layout-desc">{current.description}</p>
+
       <h3>Template</h3>
       <div className="tiles">
         {TEMPLATES.map((t) => {

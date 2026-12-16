@@ -26,7 +26,19 @@ export function PosterSvg({ layout, coverUrl, showGuides, className }: Props) {
       {layout.items.map((p, i) => {
         switch (p.type) {
           case 'rect':
-            return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} />;
+            return <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} opacity={p.opacity} />;
+          case 'circle':
+            return (
+              <circle
+                key={i}
+                cx={p.x + p.w / 2}
+                cy={p.y + p.h / 2}
+                r={p.w / 2}
+                fill={p.fill ?? 'none'}
+                stroke={p.stroke}
+                strokeWidth={p.stroke ? p.width : undefined}
+              />
+            );
           case 'line':
             return <line key={i} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={p.stroke} strokeWidth={p.width} />;
           case 'text':

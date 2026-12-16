@@ -18,7 +18,21 @@ export interface Rect {
 }
 
 export type Prim =
-  | { type: 'rect'; x: number; y: number; w: number; h: number; fill: string; role?: string }
+  | {
+      type: 'rect'; x: number; y: number; w: number; h: number; fill: string; role?: string;
+      /** 0–1, default 1 */
+      opacity?: number;
+    }
+  | {
+      /** a circle, given by its bounding square: centre = (x + w/2, y + h/2), radius = w/2 (w = h) */
+      type: 'circle'; x: number; y: number; w: number; h: number;
+      /** omitted = no fill (outline only) */
+      fill?: string;
+      stroke?: string;
+      /** stroke width */
+      width?: number;
+      role?: string;
+    }
   | { type: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; width: number }
   | {
       type: 'text';
@@ -34,7 +48,11 @@ export type Prim =
       width: number;
       role: string;
     }
-  | { type: 'cover'; x: number; y: number; w: number; h: number; fill: string }
+  /**
+   * The album cover. Always `fit: cover`: the image is scaled to cover the rect and centre-cropped
+   * to the rect's aspect ratio (a square rect gives a centred square crop).
+   */
+  | { type: 'cover'; x: number; y: number; w: number; h: number; fill: string; role?: string }
   | { type: 'spotify'; x: number; y: number; w: number; h: number; fill: string; code: SpotifyCode };
 
 export interface LayoutInput {
@@ -50,6 +68,8 @@ export interface LayoutInput {
   tracks: { title: string; duration?: string }[];
   footer: { label: string; value: string }[];
   spotify?: SpotifyCode | null;
+  /** see src/config/layouts.ts; anything unknown draws the classic layout */
+  layoutId?: string;
 }
 
 export interface TrackFit {
@@ -70,6 +90,20 @@ export interface Layout {
   footerBox: Rect;
   trackFit: TrackFit;
   items: Prim[];
+}
+
+/** What a layout design produces, in trim coordinates (0,0 = top-left of the trimmed poster). */
+export interface LayoutParts {
+  items: Prim[];
+  /**
+   * Printed rect of the cover's square crop, used by the DPI checker (its `w` is the printed
+   * width of the image's square). Equal to the on-page cover rect whenever that is at least as
+   * wide as it is tall.
+   */
+  cover: Rect;
+  trackBox: Rect;
+  footerBox: Rect;
+  fit: TrackFit;
 }
 
 const ELLIPSIS = '…';
@@ -108,7 +142,7 @@ export function wrap(m: Metrics, text: string, face: string, size: number, maxW:
  * Fit a block of text to a width: shrink from maxSize, allowing up to maxLines lines.
  * Below minSize it keeps minSize and ellipsizes the last line, so it can never overflow.
  */
-function fitBlock(
+export function fitBlock(
   m: Metrics,
   text: string,
   face: string,
@@ -339,12 +373,11 @@ function compose(m: Metrics, input: LayoutInput, coverSide: number, unit: number
   };
 }
 
+/** The classic layout: centred square cover, text block below. */
 export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
-  const { widthMm: W, heightMm: H, bleedMm: b, colors } = input;
+  const { widthMm: W, heightMm: H } = input;
   // A safe margin eating more than half of either side leaves no room for anything
   const safe = Math.min(Math.max(0, input.safeMm), Math.min(W, H) * 0.25);
-  const pageW = W + 2 * b;
-  const pageH = H + 2 * b;
 
   const unit = Math.min(W, H / 1.4) / 100; // 5 mm on a 50×70 poster
   // From the short side, so wide (landscape) posters don't get a top margin bigger than half the height
@@ -373,7 +406,14 @@ export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
     c = compose(m, input, side, unit, top);
   }
 
-  // Background covers the whole page, bleed included; then shift trim → page coordinates
+  return finishLayout(input, safe, { items: c.items, cover: c.cover, trackBox: c.trackBox, footerBox: c.footerBox, fit: c.fit });
+}
+
+/** Background over the whole page (bleed included), then everything shifted from trim to page coordinates. */
+export function finishLayout(input: LayoutInput, safe: number, c: LayoutParts): Layout {
+  const { widthMm: W, heightMm: H, bleedMm: b, colors } = input;
+  const pageW = W + 2 * b;
+  const pageH = H + 2 * b;
   const items: Prim[] = [
     { type: 'rect', x: 0, y: 0, w: pageW, h: pageH, fill: colors.background, role: 'background' },
   ];

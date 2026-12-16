@@ -3,6 +3,7 @@ import type { KeyValue } from './projects';
 
 /** The parts of a Design that make up a "series style". Everything else (none today) stays per poster. */
 export const STYLE_FIELDS = [
+  'layoutId',
   'templateId',
   'fontPairId',
   'sizeId',

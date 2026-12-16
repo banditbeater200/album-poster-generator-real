@@ -82,24 +82,37 @@ const SECTIONS: Section[] = [
     title: 'Design tab: the look of the poster',
     body: (
       <>
-        <h4>Template</h4>
+        <h4>✨ Upscale with AI (make the cover sharper)</h4>
+        <p>
+          At the top of the Design tab. If the cover is too small for the poster size, press{' '}
+          <B>✨ Upscale with AI</B>. A free AI on your own device makes the image up to 4 times bigger and adds real
+          detail, so the DPI check goes up (often from red to green).
+        </p>
         <ul>
-          <li>
-            <strong>Light</strong>: off-white paper, dark text.
-          </li>
-          <li>
-            <strong>Dark</strong>: black paper, light text.
-          </li>
-          <li>
-            <strong>Colour-match</strong>: the background takes a colour from the cover, and the text colour is chosen so
-            it stays readable.
-          </li>
-          <li>
-            <strong>Pure white</strong>: plain white paper.
-          </li>
+          <li>It takes a few seconds to a minute on a computer, longer on a phone. You can press Cancel any time.</li>
+          <li>The first time, it downloads the AI (about 3 MB). After that it’s quick to start.</li>
+          <li>Phones get a smaller result (up to 4096 px) so they don’t run out of memory. For the biggest result, use a computer.</li>
+          <li>The sharper cover is saved with the poster and used in every PDF, PNG and ZIP.</li>
+          <li>If the cover is already big enough it says “Not needed”.</li>
         </ul>
+        <h4>Layout</h4>
+        <p>
+          How the poster is arranged: classic cover-on-top, cover edge to edge, cover as the whole background, giant
+          title, vinyl record, centred, gallery frame, tracklist first, and more. Each tile shows a small sketch of the
+          layout. Every layout works at every size and never lets text run off the poster.
+        </p>
+        <h4>Template (colours)</h4>
+        <p>
+          16 colour schemes: Light, Dark, Pure white, Cream, Sand, Blush, Sage, Terracotta, Charcoal, Navy, Forest,
+          Midnight, and four that take their colours from the cover: <strong>Colour-match</strong>,{' '}
+          <strong>Colour-match pale</strong>, <strong>Colour-match deep</strong> and <strong>Duotone</strong>. The text
+          colour is always chosen so it stays readable.
+        </p>
         <h4>Fonts</h4>
-        <p>Five font pairs. Each button shows the font itself. They are all free fonts and are built into the PDF.</p>
+        <p>
+          12 font pairs, from clean and modern to classic serif, bold poster capitals, typewriter and rounded. Each button
+          shows the font itself. They are all free fonts and are built into the PDF.
+        </p>
         <h4>Size</h4>
         <p>
           30×40, 50×70, 70×100 cm, A4, A3, A2, or <em>Custom size…</em> (width and height in cm, 10 to 200). The layout
@@ -115,8 +128,8 @@ const SECTIONS: Section[] = [
             <span className="g-dot ok" /> <strong>Yellow, 150–199</strong>: fine from normal viewing distance.
           </li>
           <li>
-            <span className="g-dot bad" /> <strong>Red, under 150</strong>: will look blurry. Pick a smaller size, or
-            upload a bigger cover image (Edit tab).
+            <span className="g-dot bad" /> <strong>Red, under 150</strong>: will look blurry. Press <B>✨ Upscale with AI</B>,
+            pick a smaller size, or upload a bigger cover image (Edit tab).
           </li>
         </ul>
         <h4>Print margins</h4>

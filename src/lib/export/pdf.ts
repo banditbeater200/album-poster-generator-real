@@ -38,8 +38,8 @@ const color = (hex: string) => {
 
 /**
  * Vector PDF: page = trim size + bleed on every side; TrimBox/BleedBox set so printers know
- * where to cut. Text is real text in embedded TrueType fonts; the cover is embedded with its
- * original bytes (no resampling) and clipped to a square.
+ * where to cut. Text is real text in embedded TrueType fonts; the cover is embedded once with its
+ * original bytes (no resampling) and centre-cropped (clipped) to each cover rect.
  */
 export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opts: PdfOptions): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -80,7 +80,20 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
   for (const p of layout.items) {
     switch (p.type) {
       case 'rect':
-        page.drawRectangle({ x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), color: color(p.fill) });
+        page.drawRectangle({
+          x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), color: color(p.fill),
+          ...(p.opacity !== undefined && p.opacity < 1 ? { opacity: p.opacity } : {}),
+        });
+        break;
+      case 'circle':
+        page.drawCircle({
+          x: X(p.x + p.w / 2),
+          y: Y(p.y + p.h / 2),
+          size: mmToPt(p.w / 2),
+          color: p.fill ? color(p.fill) : undefined,
+          borderColor: p.stroke ? color(p.stroke) : undefined,
+          borderWidth: p.stroke ? mmToPt(p.width ?? 0) : 0,
+        });
         break;
       case 'line':
         page.drawLine({
@@ -101,7 +114,7 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
         const w = mmToPt(p.w);
         const h = mmToPt(p.h);
         if (image && cover) {
-          // centre-crop to a square
+          // scale to cover the rect, centre-crop by clipping
           const scale = Math.max(w / cover.width, h / cover.height);
           const dw = cover.width * scale;
           const dh = cover.height * scale;

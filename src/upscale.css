@@ -1,0 +1,111 @@
+/* AI upscaler panel (UpscalePanel.tsx). Uses the theme variables from styles.css. */
+.upscale {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+}
+.upscale-dpi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.95rem;
+}
+.upscale-px,
+.upscale-note,
+.upscale-time {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.upscale-note {
+  margin: 0;
+}
+.upscale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.upscale-go {
+  flex: 1 1 220px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.upscale-alt,
+.upscale-cancel {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--button);
+  color: var(--text);
+  cursor: pointer;
+}
+.upscale-cancel {
+  justify-self: start;
+}
+.upscale-go:focus-visible,
+.upscale-alt:focus-visible,
+.upscale-cancel:focus-visible {
+  outline: 2px solid var(--notice-text);
+  outline-offset: 2px;
+}
+.upscale-running {
+  display: grid;
+  gap: 8px;
+}
+.upscale-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--tabs);
+  overflow: hidden;
+}
+.upscale-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.upscale-status {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.upscale-msg {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.upscale-msg.ok {
+  background: var(--good-bg);
+  color: var(--good-text);
+}
+.upscale-msg.warn {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.upscale-msg.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+.upscale-notneeded {
+  margin: 0;
+  color: var(--good-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .upscale-fill {
+    transition: none;
+  }
+}
