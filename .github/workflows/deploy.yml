@@ -22,12 +22,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       # Tests must pass before anything is deployed
       - run: npm test
-      - run: npm run build
+      # Only a PBKDF2 hash of the SITE_PASSWORD secret reaches the bundle.
+      # If the secret is not set, the hash is empty and the site has no password screen.
+      - name: Build
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          VITE_PASSWORD_HASH="$(node scripts/hash-password.ts)" npm run build
       - if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v6
       - if: github.ref == 'refs/heads/main'

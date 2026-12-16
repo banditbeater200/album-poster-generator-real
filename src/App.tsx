@@ -1,38 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CollectionView, CURRENT_STYLE } from './components/CollectionView';
 import { DesignPanel, DpiBadge } from './components/DesignPanel';
 import { EditPanel } from './components/EditPanel';
 import { ExportPanel } from './components/ExportPanel';
+import { LockButton } from './components/PasswordGate';
 import { PosterSvg } from './components/PosterSvg';
 import { SearchBox } from './components/SearchBox';
 import { SourcesPanel } from './components/SourcesPanel';
+import { StylePanel } from './components/StylePanel';
+import { WallView } from './components/WallView';
 import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
-import { type Cover, coverFromFile, fetchCover } from './lib/cover';
+import { buildBackup, parseBackup } from './lib/backup';
+import { type Cover, coverFromFile } from './lib/cover';
+import { deleteCover, getCover, putCover } from './lib/coverStore';
+import { downloadBlob } from './lib/download';
 import { fontRegistry, loadFaces } from './lib/fonts';
 import { enrichLabel, loadAlbum, loadCover } from './lib/loadAlbum';
 import { type AlbumData, type AlbumRef, DEFAULT_DESIGN, type Design, EMPTY_ALBUM } from './lib/model';
-import { buildLayout } from './lib/poster';
+import { buildLayout, fileNameFor } from './lib/poster';
+import { coverForProject, thumbFromCover } from './lib/projectCover';
+import { pdfForProject } from './lib/projectPdf';
+import { newId, normalizeProject, type Project, readProjects, upsertProject, writeProjects } from './lib/projects';
 import type { SearchResult } from './lib/sources/types';
 import { fetchSpotifyCode, parseSpotifyAlbumId, type SpotifyCode } from './lib/spotify';
+import { applyStyle, readStyles, type StylePreset, styleFrom, writeStyles } from './lib/styles';
+import { zipSequential } from './lib/zip';
+import './wall.css';
 
 type Tab = 'edit' | 'design' | 'export' | 'sources';
+type View = 'poster' | 'collection' | 'wall';
 
-const LS_KEY = 'apg:current:v1';
-
-interface Saved {
-  album: AlbumData;
-  design: Design;
-  ref: AlbumRef | null;
-}
-
-function loadSaved(): Saved | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null') as Saved | null;
-    if (!s) return null;
-    return { album: { ...EMPTY_ALBUM, ...s.album }, design: { ...DEFAULT_DESIGN, ...s.design }, ref: s.ref ?? null };
-  } catch {
-    return null;
-  }
-}
+const OLD_KEY = 'apg:current:v1';
+const CURRENT_KEY = 'apg:currentId:v1';
 
 const DEMO_ALBUM: AlbumData = {
   ...EMPTY_ALBUM,
@@ -43,12 +42,38 @@ const DEMO_ALBUM: AlbumData = {
   ),
 };
 
+/** Saved posters, with a one-time move of the chunk-1 single autosave into the list. */
+function initialProjects(): Project[] {
+  const list = readProjects(localStorage);
+  if (list.length) return list;
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null') as { album: AlbumData; design: Design; ref: AlbumRef | null } | null;
+    if (old?.album?.title) {
+      const p = normalizeProject({ id: newId(), album: old.album, design: old.design, ref: old.ref });
+      writeProjects(localStorage, [p]);
+      localStorage.setItem(CURRENT_KEY, p.id);
+      return [p];
+    }
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
 export default function App() {
-  const saved = useMemo(loadSaved, []);
-  const [album, setAlbum] = useState<AlbumData>(saved?.album ?? DEMO_ALBUM);
-  const [design, setDesign] = useState<Design>(saved?.design ?? DEFAULT_DESIGN);
-  const [ref, setRef] = useState<AlbumRef | null>(saved?.ref ?? null);
+  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [currentId, setCurrentId] = useState<string | null>(() => {
+    const id = localStorage.getItem(CURRENT_KEY);
+    return id && projects.some((p) => p.id === id) ? id : null;
+  });
+  const start = projects.find((p) => p.id === currentId);
+  const [album, setAlbum] = useState<AlbumData>(start?.album ?? DEMO_ALBUM);
+  const [design, setDesign] = useState<Design>(start?.design ?? projects.at(-1)?.design ?? DEFAULT_DESIGN);
+  const [ref, setRef] = useState<AlbumRef | null>(start?.ref ?? null);
   const [cover, setCover] = useState<Cover | null>(null);
+  const [styles, setStyles] = useState<StylePreset[]>(() => readStyles(localStorage));
+  const [status, setStatus] = useState<Record<string, string | undefined>>({});
+  const [view, setView] = useState<View>('poster');
   const [spotify, setSpotify] = useState<SpotifyCode | null>(null);
   const [spotifyState, setSpotifyState] = useState<'none' | 'invalid' | 'loading' | 'ok' | 'failed'>('none');
   const [fontsReady, setFontsReady] = useState(0);
@@ -57,8 +82,14 @@ export default function App() {
   const [showGuides, setShowGuides] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'notice' | 'error' | 'warn'; text: string } | null>(null);
+  const [zipBusy, setZipBusy] = useState<string | null>(null);
+  const [wallCovers, setWallCovers] = useState<Record<string, Cover | null>>({});
   const loadCtrl = useRef<AbortController | null>(null);
+  const zipCtrl = useRef<AbortController | null>(null);
+  const addQueue = useRef<Promise<void>>(Promise.resolve());
   const previewRef = useRef<HTMLDivElement>(null);
+  const currentIdRef = useRef(currentId);
+  currentIdRef.current = currentId;
 
   // Fonts: load the selected pair (needed for measuring), then the rest in the background
   const pair = getFontPair(design.fontPairId);
@@ -73,33 +104,45 @@ export default function App() {
   }, [pair]);
   useEffect(() => {
     const t = setTimeout(() => {
-      // so the font picker previews render in their own typefaces
       loadFaces(fontRegistry, ALL_FACES).then(() => setFontsReady((n) => n + 1), () => undefined);
     }, 1500);
     return () => clearTimeout(t);
   }, []);
 
-  // Refetch the cover of a saved album after a reload
+  // The open poster's cover after a reload: IndexedDB first (keeps uploaded covers), else its URL
   useEffect(() => {
-    if (saved?.ref?.coverUrl && !cover) {
-      fetchCover([saved.ref.coverUrl], saved.ref.source === 'itunes' ? 'itunes' : 'coverart')
-        .then(setCover)
-        .catch(() => undefined);
+    if (start && !cover) {
+      coverForProject(start).then((c) => {
+        if (c && currentIdRef.current === start.id) setCover(c);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Autosave
+  // Keep the open poster in the saved list
+  useEffect(() => {
+    if (!currentId || album === DEMO_ALBUM) return;
+    setProjects((list) => {
+      const old = list.find((p) => p.id === currentId);
+      if (old && old.album === album && old.design === design && old.ref === ref) return list;
+      return upsertProject(list, { id: currentId, album, design, ref, thumb: old?.thumb, updatedAt: Date.now() });
+    });
+  }, [currentId, album, design, ref]);
+
+  // Persist (debounced)
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        if (album !== DEMO_ALBUM) localStorage.setItem(LS_KEY, JSON.stringify({ album, design, ref } satisfies Saved));
+        writeProjects(localStorage, projects);
+        writeStyles(localStorage, styles);
+        if (currentId) localStorage.setItem(CURRENT_KEY, currentId);
+        else localStorage.removeItem(CURRENT_KEY);
       } catch {
-        /* storage full or disabled: not fatal */
+        setNotice({ kind: 'warn', text: 'This browser’s storage is full, so changes may not be saved. Save a backup file in My posters.' });
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [album, design, ref]);
+  }, [projects, styles, currentId]);
 
   // Spotify code
   useEffect(() => {
@@ -134,6 +177,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [album, design, cover, spotify, pair, fontsReady]);
 
+  const patchProject = (id: string, f: (p: Project) => Project) =>
+    setProjects((list) => list.map((p) => (p.id === id ? f(p) : p)));
+
+  /** Store a cover for a project and refresh its list thumbnail */
+  async function saveCover(id: string, c: Cover, uploaded: boolean) {
+    await putCover(id, { bytes: c.bytes, mime: c.mime, uploaded });
+    const thumb = await thumbFromCover(c);
+    if (thumb) patchProject(id, (p) => ({ ...p, thumb }));
+    setWallCovers((w) => (id in w ? { ...w, [id]: c } : w));
+  }
+
+  /** Poster screen: every album picked becomes a new saved poster in the current style. */
   async function pick(r: SearchResult) {
     loadCtrl.current?.abort();
     const c = new AbortController();
@@ -143,6 +198,8 @@ export default function App() {
     try {
       const loaded = await loadAlbum(r, c.signal);
       if (c.signal.aborted) return;
+      const id = newId();
+      setCurrentId(id);
       setAlbum(loaded.data);
       setRef(loaded.ref);
       setCover(null);
@@ -154,6 +211,7 @@ export default function App() {
         if (c.signal.aborted) return;
         setCover(cv);
         setRef({ ...loaded.ref, coverUrl: loaded.coverUrls.find((u) => u) });
+        void saveCover(id, cv, false);
       } catch (e) {
         if (!c.signal.aborted)
           setNotice({ kind: 'warn', text: `No cover image could be loaded (${(e as Error).message}). Upload your own in Edit.` });
@@ -163,7 +221,8 @@ export default function App() {
       if (loaded.ref.source === 'itunes') {
         const autoLabel = loaded.data.label;
         enrichLabel(loaded.data, c.signal).then((label) => {
-          if (label && !c.signal.aborted) setAlbum((a) => (a.label === autoLabel ? { ...a, label } : a));
+          if (label && !c.signal.aborted && currentIdRef.current === id)
+            setAlbum((a) => (a.label === autoLabel ? { ...a, label } : a));
         });
       }
     } catch (e) {
@@ -176,8 +235,15 @@ export default function App() {
     setBusy('Reading image…');
     try {
       const cv = await coverFromFile(f);
+      let id = currentId;
+      if (!id) {
+        id = newId();
+        setCurrentId(id);
+        if (album === DEMO_ALBUM) setAlbum({ ...EMPTY_ALBUM, title: 'Untitled' });
+      }
       setCover(cv);
-      setRef((r) => (r ? { ...r, coverUrl: undefined } : r));
+      setRef((r) => (r ? { ...r, coverUrl: undefined } : { source: 'manual', id }));
+      void saveCover(id, cv, true);
       setNotice({ kind: 'notice', text: `Using your image (${cv.width} × ${cv.height} px).` });
     } catch (e) {
       setNotice({ kind: 'error', text: (e as Error).message });
@@ -186,77 +252,306 @@ export default function App() {
     }
   }
 
+  function openProject(id: string) {
+    const p = projects.find((x) => x.id === id);
+    if (!p) return;
+    loadCtrl.current?.abort();
+    setCurrentId(id);
+    setAlbum(p.album);
+    setDesign(p.design);
+    setRef(p.ref);
+    setCover(null);
+    setNotice(null);
+    setBusy(null);
+    setView('poster');
+    coverForProject(p).then((c) => {
+      if (currentIdRef.current === id) setCover(c);
+    });
+  }
+
+  function newPoster() {
+    loadCtrl.current?.abort();
+    setCurrentId(null);
+    setAlbum(DEMO_ALBUM);
+    setRef(null);
+    setCover(null);
+    setNotice(null);
+    setBusy(null);
+    setView('poster');
+  }
+
+  function deleteProjects(ids: string[]) {
+    setProjects((list) => list.filter((p) => !ids.includes(p.id)));
+    ids.forEach((id) => void deleteCover(id));
+    if (currentId && ids.includes(currentId)) newPoster();
+  }
+
+  function styleById(styleId: string): Partial<Design> | null {
+    if (styleId === CURRENT_STYLE) return design;
+    return styles.find((s) => s.id === styleId) ?? null;
+  }
+
+  function applyStyleTo(ids: string[], styleId: string) {
+    const s = styleById(styleId);
+    if (!s) return;
+    setProjects((list) => list.map((p) => (ids.includes(p.id) ? { ...p, design: applyStyle(p.design, s), updatedAt: Date.now() } : p)));
+    if (currentId && ids.includes(currentId)) setDesign((d) => applyStyle(d, s));
+  }
+
+  /** My posters: queue an album; albums load one after another (MusicBrainz allows 1 request/second). */
+  function addAlbum(r: SearchResult, styleId: string) {
+    const id = newId();
+    const s = styleById(styleId) ?? design;
+    const p: Project = {
+      id,
+      album: { ...EMPTY_ALBUM, title: r.title, artist: r.artist },
+      design: applyStyle(DEFAULT_DESIGN, s),
+      ref: null,
+      thumb: undefined,
+      updatedAt: Date.now(),
+    };
+    setProjects((list) => [...list, p]);
+    setStatus((st) => ({ ...st, [id]: 'Loading…' }));
+    addQueue.current = addQueue.current.then(async () => {
+      try {
+        const loaded = await loadAlbum(r);
+        patchProject(id, (x) => ({ ...x, album: loaded.data, ref: loaded.ref }));
+        try {
+          const cv = await loadCover(loaded);
+          patchProject(id, (x) => ({ ...x, ref: { ...loaded.ref, coverUrl: loaded.coverUrls.find((u) => u) } }));
+          await saveCover(id, cv, false);
+          URL.revokeObjectURL(cv.url);
+        } catch {
+          setStatus((st) => ({ ...st, [id]: 'No cover found. Open it to upload one.' }));
+        }
+        if (loaded.ref.source === 'itunes') {
+          const label = await enrichLabel(loaded.data);
+          if (label) patchProject(id, (x) => (x.album.label === loaded.data.label ? { ...x, album: { ...x.album, label } } : x));
+        }
+        setStatus((st) => (st[id] === 'Loading…' ? { ...st, [id]: undefined } : st));
+      } catch (e) {
+        setStatus((st) => ({ ...st, [id]: `Could not load: ${(e as Error).message}` }));
+      }
+    });
+  }
+
+  async function exportZip(ids: string[]) {
+    const list = ids.map((id) => projects.find((p) => p.id === id)).filter((p): p is Project => !!p);
+    if (!list.length) return;
+    const c = new AbortController();
+    zipCtrl.current = c;
+    setZipBusy(`Making PDF 1 of ${list.length}…`);
+    try {
+      const bytes = await zipSequential(
+        list.map((p) => ({
+          name: fileNameFor(p.album, p.design, 'pdf'),
+          make: async () => (await pdfForProject(p, c.signal)).blob,
+        })),
+        (done, total) => setZipBusy(done < total ? `Making PDF ${done + 1} of ${total}…` : 'Packing ZIP…'),
+        c.signal,
+      );
+      const day = new Date().toISOString().slice(0, 10);
+      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/zip' }), `Album posters ${day} (${list.length}).zip`);
+    } catch (e) {
+      if (!c.signal.aborted) alert(`ZIP failed: ${(e as Error).message}`);
+    } finally {
+      setZipBusy(null);
+    }
+  }
+
+  async function exportBackup() {
+    const covers = new Map<string, { bytes: Uint8Array; mime: string; uploaded: boolean }>();
+    for (const p of projects) {
+      const c = await getCover(p.id);
+      if (c) covers.set(p.id, c);
+    }
+    const json = buildBackup(projects, covers, styles);
+    downloadBlob(new Blob([json], { type: 'application/json' }), `Album posters backup ${new Date().toISOString().slice(0, 10)}.json`);
+  }
+
+  async function importBackup(f: File) {
+    try {
+      const b = parseBackup(await f.text());
+      for (const [id, c] of b.covers) await putCover(id, { ...c, uploaded: true });
+      setProjects((list) => b.projects.reduce(upsertProject, list));
+      const imported = b.styles.filter(
+        (s): s is StylePreset => !!s && typeof (s as StylePreset).id === 'string' && typeof (s as StylePreset).name === 'string',
+      );
+      setStyles((list) => [...list.filter((s) => !imported.some((x) => x.id === s.id)), ...imported]);
+      alert(`Loaded ${b.projects.length} poster${b.projects.length === 1 ? '' : 's'}${imported.length ? ` and ${imported.length} style(s)` : ''}.`);
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  }
+
+  // Wall: load covers of all saved posters, one at a time
+  useEffect(() => {
+    if (view !== 'wall') return;
+    let alive = true;
+    loadFaces(fontRegistry, ALL_FACES).then(() => alive && setFontsReady((n) => n + 1), () => undefined);
+    (async () => {
+      for (const p of projects) {
+        if (!alive) return;
+        if (p.id in wallCovers) continue;
+        const c = p.id === currentId && cover ? cover : await coverForProject(p);
+        if (alive) setWallCovers((w) => ({ ...w, [p.id]: c }));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, projects.length]);
+
+  function renderWallPoster(p: Project, boxW: number, boxH: number) {
+    const pp = getFontPair(p.design.fontPairId);
+    if (!facesOf(pp).every((f) => fontRegistry.has(f))) return null;
+    const c = wallCovers[p.id] ?? null;
+    const l = buildLayout(fontRegistry, p.album, p.design, c?.palette, null);
+    // PosterSvg draws the page with bleed; scale so the trim area fills the box and crop the bleed
+    const s = boxW / l.trim.w;
+    return (
+      <div style={{ width: boxW, height: boxH, overflow: 'hidden', position: 'relative' }}>
+        <div style={{ position: 'absolute', left: -l.bleed * s, top: -l.bleed * s, width: l.pageW * s, height: l.pageH * s }}>
+          <PosterSvg layout={l} coverUrl={c?.url} showGuides={false} className="wall-svg" />
+        </div>
+      </div>
+    );
+  }
+
   const patchDesign = (d: Partial<Design>) => setDesign((x) => ({ ...x, ...d }));
   const isDemo = album === DEMO_ALBUM;
+  const wallCoverUrls = useMemo(
+    () => Object.fromEntries(Object.entries(wallCovers).map(([k, v]) => [k, v?.url])),
+    [wallCovers],
+  );
 
   return (
     <div className="app">
       <header className="topbar">
         <h1>Album Poster Generator</h1>
+        <LockButton />
       </header>
-      <main className="layout">
-        <div className="col-left">
-          <SearchBox onPick={pick} busy={!!busy && busy.startsWith('Loading ')} />
-          <section className="card preview-card" ref={previewRef}>
-            {busy && <div className="busy">{busy}</div>}
-            {notice && <p className={notice.kind}>{notice.text}</p>}
-            {fontError && <p className="error">Fonts failed to load: {fontError}. Reload the page.</p>}
-            <div className="preview-wrap">
-              {layout ? (
-                <PosterSvg className="poster" layout={layout} coverUrl={cover?.url} showGuides={showGuides} />
-              ) : (
-                <div className="poster placeholder">Loading fonts…</div>
-              )}
-            </div>
-            {layout && !isDemo && (
-              <div className="preview-meta">
-                <DpiBadge cover={cover} layout={layout} />
-                {layout.trackFit.truncated > 0 && (
-                  <p className="warn small">
-                    {layout.trackFit.truncated} long track title{layout.trackFit.truncated > 1 ? 's were' : ' was'} shortened with “…”.
-                    Edit them in Edit → Tracks, or turn on Clean titles.
-                  </p>
+      <nav className="views seg" aria-label="Screens">
+        {(
+          [
+            ['poster', 'Poster'],
+            ['collection', `My posters${projects.length ? ` (${projects.length})` : ''}`],
+            ['wall', 'Wall'],
+          ] as [View, string][]
+        ).map(([v, label]) => (
+          <button key={v} type="button" className={view === v ? 'on' : ''} aria-current={view === v} onClick={() => setView(v)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {view === 'collection' && (
+        <CollectionView
+          projects={projects}
+          status={status}
+          currentId={currentId}
+          styles={styles}
+          zipBusy={zipBusy}
+          onOpen={openProject}
+          onNew={newPoster}
+          onDelete={deleteProjects}
+          onApplyStyle={applyStyleTo}
+          onAddAlbum={addAlbum}
+          onExportZip={exportZip}
+          onCancelZip={() => zipCtrl.current?.abort()}
+          onExportBackup={exportBackup}
+          onImportBackup={importBackup}
+        />
+      )}
+
+      {view === 'wall' && (
+        <section className="card">
+          <WallView projects={projects} covers={wallCoverUrls} renderPoster={renderWallPoster} kv={localStorage} />
+        </section>
+      )}
+
+      {view === 'poster' && (
+        <main className="layout">
+          <div className="col-left">
+            <SearchBox onPick={pick} busy={!!busy && busy.startsWith('Loading ')} />
+            <section className="card preview-card" ref={previewRef}>
+              {busy && <div className="busy">{busy}</div>}
+              {notice && <p className={notice.kind}>{notice.text}</p>}
+              {fontError && <p className="error">Fonts failed to load: {fontError}. Reload the page.</p>}
+              <div className="preview-wrap">
+                {layout ? (
+                  <PosterSvg className="poster" layout={layout} coverUrl={cover?.url} showGuides={showGuides} />
+                ) : (
+                  <div className="poster placeholder">Loading fonts…</div>
                 )}
               </div>
-            )}
-          </section>
-        </div>
-        <div className="col-right">
-          <nav className="tabs" role="tablist">
-            {(['design', 'edit', 'export', 'sources'] as Tab[]).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-                {{ design: 'Design', edit: 'Edit', export: 'Export', sources: 'Sources' }[t]}
-              </button>
-            ))}
-          </nav>
-          <section className="card">
-            {tab === 'edit' && (
-              <EditPanel
-                album={album}
-                design={design}
-                onAlbum={setAlbum}
-                onDesign={patchDesign}
-                onUpload={upload}
-                spotifyState={spotifyState}
-              />
-            )}
-            {tab === 'design' && layout && (
-              <DesignPanel
-                design={design}
-                onDesign={patchDesign}
-                cover={cover}
-                layout={layout}
-                showGuides={showGuides}
-                onGuides={setShowGuides}
-              />
-            )}
-            {tab === 'export' && layout && (
-              isDemo ? <p className="muted">Search for an album first.</p> : <ExportPanel layout={layout} album={album} design={design} cover={cover} />
-            )}
-            {tab === 'sources' && <SourcesPanel />}
-          </section>
-        </div>
-      </main>
+              {layout && !isDemo && (
+                <div className="preview-meta">
+                  <DpiBadge cover={cover} layout={layout} />
+                  {layout.trackFit.truncated > 0 && (
+                    <p className="warn small">
+                      {layout.trackFit.truncated} long track title{layout.trackFit.truncated > 1 ? 's were' : ' was'} shortened with
+                      “…”. Edit them in Edit → Tracks, or turn on Clean titles.
+                    </p>
+                  )}
+                  <p className="muted small">Saved automatically in My posters.</p>
+                </div>
+              )}
+            </section>
+          </div>
+          <div className="col-right">
+            <nav className="tabs" role="tablist">
+              {(['design', 'edit', 'export', 'sources'] as Tab[]).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+                  {{ design: 'Design', edit: 'Edit', export: 'Export', sources: 'Sources' }[t]}
+                </button>
+              ))}
+            </nav>
+            <section className="card">
+              {tab === 'edit' && (
+                <EditPanel
+                  album={album}
+                  design={design}
+                  onAlbum={setAlbum}
+                  onDesign={patchDesign}
+                  onUpload={upload}
+                  spotifyState={spotifyState}
+                />
+              )}
+              {tab === 'design' && layout && (
+                <>
+                  <DesignPanel
+                    design={design}
+                    onDesign={patchDesign}
+                    cover={cover}
+                    layout={layout}
+                    showGuides={showGuides}
+                    onGuides={setShowGuides}
+                  />
+                  <StylePanel
+                    styles={styles}
+                    onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}
+                    onApply={(id) => {
+                      const s = styles.find((x) => x.id === id);
+                      if (s) setDesign((d) => applyStyle(d, s));
+                    }}
+                    onDelete={(id) => setStyles((l) => l.filter((s) => s.id !== id))}
+                  />
+                </>
+              )}
+              {tab === 'export' &&
+                layout &&
+                (isDemo ? (
+                  <p className="muted">Search for an album first.</p>
+                ) : (
+                  <ExportPanel layout={layout} album={album} design={design} cover={cover} />
+                ))}
+              {tab === 'sources' && <SourcesPanel />}
+            </section>
+          </div>
+        </main>
+      )}
       <footer className="foot muted small">
         Personal use. Album data from iTunes and MusicBrainz, covers from Apple and the Cover Art Archive. Fonts: SIL Open Font
         License.

@@ -27,6 +27,30 @@ For personal use.
     about 170 DPI at 50×70 on a phone. The app tells you the DPI it used.
 - **Sources panel:** shows which data services respond from your browser.
 
+### Posters for a whole wall
+
+- **My posters:** every album you pick is saved automatically on your device (covers included, even ones you
+  uploaded). Open any of them again later.
+- **Add many at once:** on *My posters*, search and tap as many albums as you like. They load one after another.
+- **Series style:** in *Design → Series style*, save the current template, fonts, size and margins under a name
+  (for example "Living room"). Use it on one poster, or select several posters in *My posters* and press *Apply style*.
+- **Download all:** select posters in *My posters* and download all their PDFs as one ZIP file. They are made one
+  at a time, so it works on a phone too.
+- **Wall preview:** see your posters side by side at their real sizes on a 3 m wall (change the width and gaps,
+  and reorder them with the arrows).
+- **Backup file:** *My posters → Save backup file* saves every poster and style in one file; *Load backup file*
+  brings them back, on the same or another device.
+
+### Password
+
+The site shows a password screen when a password is set. To set or change it: on GitHub open the repository's
+**Settings → Secrets and variables → Actions**, and create (or update) the secret **`SITE_PASSWORD`**. Then run the
+*Test and deploy* workflow again (Actions tab → the latest run → *Re-run all jobs*), or merge any change.
+Only a scrambled version (hash) of the password ends up on the website. Tick *Remember this device* to unlock once
+per device; *Lock* in the top corner locks it again. Note: this is a simple lock for a free static website. It keeps
+casual visitors out, but it is not bank-level security. Nothing private is stored on the site itself: your posters
+stay on your own devices.
+
 Covers from iTunes are usually 3000–4000 px, enough for about 200 DPI or more at 50×70 cm.
 
 ## Ordering on Gelato
