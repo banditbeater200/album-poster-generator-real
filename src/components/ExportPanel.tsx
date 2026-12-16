@@ -76,6 +76,11 @@ export function ExportPanel({ layout, album, design, cover }: Props) {
 
   return (
     <div className="panel">
+      {!cover && (
+        <p className="warn">
+          No cover image yet, so the PDF would have a grey square. Wait a moment for it to load, or upload one in Edit.
+        </p>
+      )}
       <button type="button" className="primary big" onClick={doPdf} disabled={!!busy}>
         {busy === 'pdf' ? 'Making PDF…' : 'Download PDF for Gelato'}
       </button>

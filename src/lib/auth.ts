@@ -40,6 +40,14 @@ export function parseStored(stored: string): ParsedHash | null {
   return { iterations: Number(iterStr), saltHex, hashHex };
 }
 
+/**
+ * WebCrypto (crypto.subtle) only exists in secure contexts: https or localhost.
+ * Opened over plain http on a LAN IP the password can't be checked at all.
+ */
+export function hasSubtleCrypto(): boolean {
+  return !!globalThis.crypto?.subtle;
+}
+
 async function derive(password: string, saltHex: string, iterations: number, bytes: number): Promise<string> {
   const subtle = globalThis.crypto.subtle;
   const key = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { isUnlocked, lock, rememberUnlock, verifyPassword } from '../lib/auth';
+import { hasSubtleCrypto, isUnlocked, lock, rememberUnlock, verifyPassword } from '../lib/auth';
 import '../gate.css';
 
 const STORED_HASH = (import.meta.env.VITE_PASSWORD_HASH ?? '').trim();
@@ -9,15 +9,19 @@ export function PasswordGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (unlocked) return <>{children}</>;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (checking || !password) return;
+    if (!hasSubtleCrypto()) {
+      setError('This page must be opened over https.');
+      return;
+    }
     setChecking(true);
-    setError(false);
+    setError(null);
     const ok = await verifyPassword(password, STORED_HASH);
     setChecking(false);
     if (ok) {
@@ -25,7 +29,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
       setPassword('');
       setUnlocked(true);
     } else {
-      setError(true);
+      setError('Wrong password');
     }
   }
 
@@ -45,9 +49,9 @@ export function PasswordGate({ children }: { children: ReactNode }) {
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
-            setError(false);
+            setError(null);
           }}
-          aria-invalid={error}
+          aria-invalid={!!error}
           aria-describedby={error ? 'gate-error' : undefined}
         />
         <label className="gate-remember">
@@ -56,7 +60,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
         </label>
         {error && (
           <p id="gate-error" className="gate-error" role="alert">
-            Wrong password
+            {error}
           </p>
         )}
         <button type="submit" className="gate-button" disabled={checking || !password}>

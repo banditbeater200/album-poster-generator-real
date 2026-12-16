@@ -45,7 +45,11 @@ export function WallView({ projects, covers, renderPoster, kv }: WallViewProps) 
   const ordered = useMemo(() => order.map((id) => byId.get(id)!).filter(Boolean), [order, byId]);
 
   useEffect(() => {
-    writeWall(kv, { ...settings, order });
+    try {
+      writeWall(kv, { ...settings, order });
+    } catch {
+      /* storage full or blocked: the wall still works, it just isn't remembered */
+    }
   }, [kv, settings, order]);
 
   useLayoutEffect(() => {

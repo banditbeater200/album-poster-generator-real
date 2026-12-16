@@ -1,0 +1,372 @@
+import type { ReactNode } from 'react';
+
+interface Section {
+  id: string;
+  title: string;
+  body: ReactNode;
+}
+
+/** Tappable label that looks like the button it describes */
+const B = ({ children }: { children: ReactNode }) => <span className="g-btn">{children}</span>;
+
+const SECTIONS: Section[] = [
+  {
+    id: 'start',
+    title: 'Your first poster in one minute',
+    body: (
+      <ol>
+        <li>
+          Tap <B>Poster</B> at the top.
+        </li>
+        <li>
+          Type an artist and album in the search box, for example <em>Daft Punk Discovery</em>, and tap <B>Search</B>.
+        </li>
+        <li>Tap the right album in the list. The poster appears with the cover, tracklist and colours filled in.</li>
+        <li>
+          Under <B>Design</B>, pick a template, a font and a size.
+        </li>
+        <li>
+          Check the coloured box under the poster (the <em>DPI</em> check). Green or yellow is fine to print.
+        </li>
+        <li>
+          Tap <B>Export</B> → <B>Download PDF for Gelato</B>. That file is what you upload to Gelato.
+        </li>
+      </ol>
+    ),
+  },
+  {
+    id: 'screens',
+    title: 'The four screens',
+    body: (
+      <ul>
+        <li>
+          <B>Poster</B>: make and change one poster.
+        </li>
+        <li>
+          <B>My posters</B>: every poster you made, saved on this device. Add many albums at once, download them all,
+          make a backup.
+        </li>
+        <li>
+          <B>Wall</B>: see your posters side by side at their real sizes.
+        </li>
+        <li>
+          <B>Guide</B>: this page.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'search',
+    title: 'Finding an album',
+    body: (
+      <>
+        <p>
+          Search uses iTunes first. If iTunes finds nothing or doesn’t answer, the app asks MusicBrainz instead (a free
+          music database). You can also pick <B>MusicBrainz only</B> under the search box.
+        </p>
+        <ul>
+          <li>Use the artist and the album name. Fewer words often work better than more.</li>
+          <li>Each result shows the year and the number of tracks, which helps you pick the normal version over a deluxe one.</li>
+          <li>
+            Nothing found? Try <em>Artist - Album</em> with a dash, check the spelling, or switch to <B>MusicBrainz only</B>.
+          </li>
+          <li>
+            Every album you pick becomes a new poster in <B>My posters</B>. Your earlier ones stay there.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'design',
+    title: 'Design tab: the look of the poster',
+    body: (
+      <>
+        <h4>Template</h4>
+        <ul>
+          <li>
+            <strong>Light</strong>: off-white paper, dark text.
+          </li>
+          <li>
+            <strong>Dark</strong>: black paper, light text.
+          </li>
+          <li>
+            <strong>Colour-match</strong>: the background takes a colour from the cover, and the text colour is chosen so
+            it stays readable.
+          </li>
+          <li>
+            <strong>Pure white</strong>: plain white paper.
+          </li>
+        </ul>
+        <h4>Fonts</h4>
+        <p>Five font pairs. Each button shows the font itself. They are all free fonts and are built into the PDF.</p>
+        <h4>Size</h4>
+        <p>
+          30×40, 50×70, 70×100 cm, A4, A3, A2, or <em>Custom size…</em> (width and height in cm, 10 to 200). The layout
+          adapts to any size, and the tracklist never runs off the poster: it gets smaller or splits into columns.
+        </p>
+        <h4>The DPI check (sharpness)</h4>
+        <p>It tells you how sharp the cover will print at the chosen size:</p>
+        <ul>
+          <li>
+            <span className="g-dot good" /> <strong>Green, 200 or more</strong>: sharp.
+          </li>
+          <li>
+            <span className="g-dot ok" /> <strong>Yellow, 150–199</strong>: fine from normal viewing distance.
+          </li>
+          <li>
+            <span className="g-dot bad" /> <strong>Red, under 150</strong>: will look blurry. Pick a smaller size, or
+            upload a bigger cover image (Edit tab).
+          </li>
+        </ul>
+        <h4>Print margins</h4>
+        <ul>
+          <li>
+            <strong>Bleed per side</strong> (normally 3 mm): extra background around the edge that the printer cuts off,
+            so no white line is left after cutting. Keep 3 unless Gelato asks for something else.
+          </li>
+          <li>
+            <strong>Safe margin</strong> (normally 10 mm): text and the cover stay at least this far inside the edge.
+          </li>
+          <li>
+            To change a number, tap the box, clear it and type the new one. When you leave the box it’s checked; an empty
+            box goes back to the last value.
+          </li>
+          <li>
+            <strong>Show guides</strong> draws the cut line, bleed and safe area on the preview only. They are never printed.
+          </li>
+        </ul>
+        <h4>Series style</h4>
+        <p>
+          At the bottom of Design. Type a name (for example <em>Living room</em>) and tap <B>Save</B>. That saves the
+          template, fonts, size, margins and title options. Tap <B>Use</B> on a saved style to give the open poster the same
+          look, or apply it to many posters at once in <B>My posters</B>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'edit',
+    title: 'Edit tab: change any text',
+    body: (
+      <ul>
+        <li>Everything filled in automatically can be changed: title, artist, tracks, date, length, label and genre.</li>
+        <li>Empty a field to leave it off the poster.</li>
+        <li>
+          <strong>Tracks</strong>: one per line. Add a length at the end if you like, e.g. <em>One More Time 5:20</em>.
+        </li>
+        <li>
+          <strong>Clean titles</strong> removes extras like “(Remastered 2011)” and “- Deluxe Edition”.{' '}
+          <strong>Remove “(feat. …)”</strong> drops guest artists from track names. <strong>Show track lengths</strong> adds
+          the times.
+        </li>
+        <li>
+          <strong>Length</strong>: leave empty to add up the track lengths automatically.
+        </li>
+        <li>
+          <strong>Spotify album link</strong> (optional): paste a link from the Spotify app (Share → Copy link) to add a
+          scannable Spotify code at the bottom. If Spotify doesn’t send a code, it’s simply left off.
+        </li>
+        <li>
+          <strong>Your own cover image</strong>: pick a JPG or PNG from your phone or computer to replace the cover. Use the
+          biggest, squarest image you have. The DPI check updates straight away.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'export',
+    title: 'Export tab: download the files',
+    body: (
+      <ul>
+        <li>
+          <B>Download PDF for Gelato</B>: the print file. It is exactly your size plus the bleed, with sharp text and the
+          cover at full quality. It’s named like <em>Daft Punk - Discovery - 50x70cm.pdf</em>.
+        </li>
+        <li>
+          <B>JPG</B> / <B>PNG</B>: picture copies, for sharing or as a backup. Phones can only make smaller pictures (about
+          170 DPI at 50×70), so always print from the PDF.
+        </li>
+        <li>
+          Where downloads go: on iPhone, the <em>Files</em> app → <em>Downloads</em>. On Android, the <em>Downloads</em>
+          folder. On a computer, your Downloads folder.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'posters',
+    title: 'My posters: many posters at once',
+    body: (
+      <>
+        <ul>
+          <li>Every poster is saved automatically while you work. Tap <B>Open</B> to keep working on one.</li>
+          <li>
+            <B>+ New poster</B> starts an empty one.
+          </li>
+          <li>
+            <strong>Add many albums</strong>: search at the top of My posters and tap as many results as you like (they get
+            a ✓). They load one after another. Choose <em>Style for new posters</em> first to give them all the same look.
+          </li>
+          <li>Tick the boxes next to posters (or <em>Select all</em>), then:</li>
+        </ul>
+        <ul>
+          <li>
+            <B>Download … PDFs as ZIP</B>: one PDF per poster in one ZIP file. They are made one by one, so give it a moment
+            (you can cancel).
+          </li>
+          <li>
+            <B>Apply style</B>: give all ticked posters a saved series style.
+          </li>
+          <li>
+            <B>Delete selected</B>: removes them from this device (asks first).
+          </li>
+        </ul>
+        <h4>Backup and other devices</h4>
+        <p>
+          Posters are saved in this browser on this device only, so a poster made on your phone isn’t on your computer.
+          To move or keep them safe: <B>Save backup file</B> on one device, then <B>Load backup file</B> on the other.
+          Clearing your browser data deletes saved posters, so save a backup now and then.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'wall',
+    title: 'Wall: plan a gallery wall',
+    body: (
+      <ul>
+        <li>Shows all saved posters in one row, at their true sizes compared with each other.</li>
+        <li>
+          <strong>Order</strong>: move a poster left or right with the ◀ ▶ arrows.
+        </li>
+        <li>
+          <strong>Wall width</strong> (default 300 cm) and <strong>Gap</strong> between posters, in cm. Measure your wall
+          for a realistic picture.
+        </li>
+        <li>
+          <strong>Alignment</strong>: line the posters up along their top, centre or bottom.
+        </li>
+        <li>If the posters don’t fit on the wall width, it tells you.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'gelato',
+    title: 'Ordering a print on Gelato',
+    body: (
+      <ol>
+        <li>Download the PDF at the size you want (for example 50×70 cm).</li>
+        <li>
+          On gelato.com, open <em>Posters</em> (for example a matte paper poster) and pick the <strong>same size</strong>,
+          <strong> portrait</strong>. The size must match the file.
+        </li>
+        <li>Upload the PDF. It already has the 3 mm bleed and the cut line built in.</li>
+        <li>Check Gelato’s preview: nothing important should touch the edge.</li>
+        <li>For a frame, pick a framed poster in the same size, or frame the print yourself.</li>
+        <li>
+          If Gelato asks for a different bleed, change <em>Bleed per side</em> in Design and download the PDF again.
+        </li>
+      </ol>
+    ),
+  },
+  {
+    id: 'settings',
+    title: 'Password, lock and light/dark screen',
+    body: (
+      <ul>
+        <li>
+          The site asks for your password. Tick <em>Remember this device</em> to enter it only once per device.
+        </li>
+        <li>
+          <B>Lock</B> (top right) locks the site again on this device.
+        </li>
+        <li>
+          To change the password: on GitHub, open your repository → <em>Settings</em> → <em>Secrets and variables</em> →{' '}
+          <em>Actions</em>, edit <em>SITE_PASSWORD</em>, then run the deploy again. Every device then asks for the new one.
+        </li>
+        <li>
+          The <B>◐ Auto</B> / <B>☀ Light</B> / <B>☾ Dark</B> button switches the app’s screen colours. Auto follows your
+          phone or computer. It never changes the poster.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'help',
+    title: 'If something goes wrong',
+    body: (
+      <ul>
+        <li>
+          <strong>Search fails or is slow</strong>: open <B>Poster</B> → <B>Sources</B> → <B>Test all sources</B>. Green
+          means a service answers. MusicBrainz is slower on purpose (one request per second).
+        </li>
+        <li>
+          <strong>No cover</strong>: upload your own in Edit → <em>Your own cover image</em>.
+        </li>
+        <li>
+          <strong>Red DPI warning</strong>: choose a smaller size or upload a bigger image.
+        </li>
+        <li>
+          <strong>A track title ends in “…”</strong>: it was too long to fit. Shorten it in Edit, or turn on Clean titles.
+        </li>
+        <li>
+          <strong>A poster disappeared</strong>: posters live on the device where you made them. Load a backup file.
+        </li>
+        <li>
+          <strong>“Storage is full”</strong>: delete posters you don’t need, or save a backup and start fresh.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'words',
+    title: 'Words used here',
+    body: (
+      <dl>
+        <dt>Trim</dt>
+        <dd>The final size after cutting, e.g. 50×70 cm.</dd>
+        <dt>Bleed</dt>
+        <dd>Extra background around the trim that gets cut off, so the edges have no white lines.</dd>
+        <dt>Safe area</dt>
+        <dd>The inner part where text is safe from the cut.</dd>
+        <dt>DPI</dt>
+        <dd>Dots per inch: how many image pixels land on each inch of paper. More is sharper.</dd>
+        <dt>PDF</dt>
+        <dd>The print file. Text stays razor sharp at any size.</dd>
+      </dl>
+    ),
+  },
+];
+
+/** Full usage guide, shown as its own screen in the app. */
+export function GuideView() {
+  return (
+    <div className="guide">
+      <section className="card">
+        <h2 className="g-title">How to use Album Poster Generator</h2>
+        <p className="muted">Make minimalist album posters, then print them through Gelato. Tap a topic to jump to it.</p>
+        <nav aria-label="Guide topics">
+          <ol className="g-toc">
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a href={`#g-${s.id}`}>{s.title}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </section>
+      {SECTIONS.map((s, i) => (
+        <section key={s.id} id={`g-${s.id}`} className="card g-section">
+          <h3>
+            {i + 1}. {s.title}
+          </h3>
+          {s.body}
+          <p className="g-top">
+            <a href="#top">↑ Back to top</a>
+          </p>
+        </section>
+      ))}
+    </div>
+  );
+}
