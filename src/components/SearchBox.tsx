@@ -60,11 +60,21 @@ export function SearchBox({ onPick, busy, keepResults }: Props) {
           {loading ? '…' : 'Search'}
         </button>
       </form>
-      <div className="seg small" role="radiogroup" aria-label="Source">
-        <button type="button" className={mode === 'auto' ? 'on' : ''} onClick={() => setMode('auto')}>
+      <div className="seg small" role="group" aria-label="Source">
+        <button
+          type="button"
+          className={mode === 'auto' ? 'on' : ''}
+          aria-pressed={mode === 'auto'}
+          onClick={() => setMode('auto')}
+        >
           iTunes (+ MusicBrainz fallback)
         </button>
-        <button type="button" className={mode === 'musicbrainz' ? 'on' : ''} onClick={() => setMode('musicbrainz')}>
+        <button
+          type="button"
+          className={mode === 'musicbrainz' ? 'on' : ''}
+          aria-pressed={mode === 'musicbrainz'}
+          onClick={() => setMode('musicbrainz')}
+        >
           MusicBrainz only
         </button>
       </div>

@@ -18,6 +18,8 @@ function mbFetch<T>(path: string, signal?: AbortSignal): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const wait = last + 1100 - Date.now();
       if (wait > 0) await sleep(wait);
+      // Cancelled while waiting for the slot: skip the request and leave the slot for the next one
+      if (signal?.aborted) throw new SourceError('Cancelled', 'musicbrainz');
       last = Date.now();
       try {
         return await fetchJson<T>(`${BASE}/${path}${path.includes('?') ? '&' : '?'}fmt=json`, {

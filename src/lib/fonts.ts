@@ -20,6 +20,7 @@ interface FontkitFont {
   descent: number;
   ascent: number;
   layout(text: string): { glyphs: { advanceWidth: number }[] };
+  hasGlyphForCodePoint(codePoint: number): boolean;
 }
 
 export class FontRegistry implements Metrics {
@@ -54,6 +55,13 @@ export class FontRegistry implements Metrics {
       this.cache.set(key, units);
     }
     return units * size;
+  }
+
+  /** true when the face has a real glyph (not .notdef) for the first code point of `char` */
+  hasGlyph(face: string, char: string): boolean {
+    const cp = char.codePointAt(0);
+    if (cp === undefined) return true;
+    return this.font(face).hasGlyphForCodePoint(cp);
   }
 
   capHeight(face: string): number {

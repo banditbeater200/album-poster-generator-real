@@ -5,7 +5,7 @@
   min-height: 120px;
   overflow: hidden;
   border-radius: 8px;
-  background: linear-gradient(180deg, #ebe8e2 0%, #e4e0d9 100%);
+  background: linear-gradient(180deg, var(--wall-top) 0%, var(--wall-bottom) 100%);
 }
 .wall-floor {
   position: absolute;

@@ -235,6 +235,8 @@ interface Composed {
   trackBox: Rect;
   footerBox: Rect;
   fit: TrackFit;
+  /** free height between the swatches and the footer; negative when they would overlap */
+  slack: number;
 }
 
 /** Lay out everything (in trim coordinates) for a given cover size. */
@@ -323,7 +325,8 @@ function compose(m: Metrics, input: LayoutInput, coverSide: number, unit: number
   }
 
   // Tracklist fills the space between the swatches and the footer
-  const trackBox: Rect = { x: left, y, w: contentW, h: Math.max(0, footerTop - unit * 2.6 - y) };
+  const slack = footerTop - unit * 2.6 - y;
+  const trackBox: Rect = { x: left, y, w: contentW, h: Math.max(0, slack) };
   const tracks = fitTracks(m, input.tracks, trackBox, fonts, unit * 1.6, unit * 0.85, colors);
   items.push(...tracks.items);
   return {
@@ -332,17 +335,20 @@ function compose(m: Metrics, input: LayoutInput, coverSide: number, unit: number
     trackBox,
     footerBox: { x: left, y: footerTop, w: contentW, h: footerH },
     fit: tracks.fit,
+    slack,
   };
 }
 
 export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
   const { widthMm: W, heightMm: H, bleedMm: b, colors } = input;
-  const safe = Math.max(0, input.safeMm);
+  // A safe margin eating more than half of either side leaves no room for anything
+  const safe = Math.min(Math.max(0, input.safeMm), Math.min(W, H) * 0.25);
   const pageW = W + 2 * b;
   const pageH = H + 2 * b;
 
   const unit = Math.min(W, H / 1.4) / 100; // 5 mm on a 50×70 poster
-  const margin = Math.max(safe, W * 0.08);
+  // From the short side, so wide (landscape) posters don't get a top margin bigger than half the height
+  const margin = Math.max(safe, Math.min(W, H) * 0.08);
   const maxCover = Math.max(10, Math.min(W - 2 * margin, H * 0.6));
   const minCover = Math.min(maxCover, Math.max(10, H * 0.38));
   const top = Math.max(safe, Math.min((W - maxCover) / 2, margin * 1.3));
@@ -358,6 +364,12 @@ export function layoutPoster(m: Metrics, input: LayoutInput): Layout {
     const deficit = wanted - c.trackBox.h;
     if (deficit <= 0.5 || side <= minCover + 1e-6) break;
     side = Math.max(minCover, side - deficit);
+    c = compose(m, input, side, unit, top);
+  }
+  // Very wide posters: if the text block still collides with the footer, the cover gives way
+  // (everything else scales with `unit`, so shrinking the cover by the overlap is exact).
+  for (let i = 0; i < 3 && c.slack < 0 && side > 10; i++) {
+    side = Math.max(10, side + c.slack);
     c = compose(m, input, side, unit, top);
   }
 

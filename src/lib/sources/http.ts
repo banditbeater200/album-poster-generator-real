@@ -56,6 +56,7 @@ interface Opts {
 
 /** fetch with a timeout and a readable error message; updates the Source status panel. */
 export async function fetchWithTimeout(url: string, opts: Opts): Promise<Response> {
+  if (opts.signal?.aborted) throw new SourceError('Cancelled', opts.source);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort('timeout'), opts.timeoutMs ?? 12000);
   const onAbort = () => ctrl.abort('cancelled');

@@ -94,6 +94,65 @@ describe('safe area', () => {
   }
 });
 
+describe('extreme custom sizes', () => {
+  const extremes: [number, number][] = [
+    [200, 40],
+    [200, 10],
+    [10, 200],
+    [40, 200],
+    [200, 200],
+    [10, 10],
+    [200, 100],
+  ];
+  for (const [w, h] of extremes) {
+    for (const n of [0, 12, 30]) {
+      it(`${w}×${h} cm · ${n} tracks stays inside the safe area without overlaps`, () => {
+        const m = testFonts();
+        const design = { ...DEFAULT_DESIGN, sizeId: 'custom', customWidthCm: w, customHeightCm: h, showDurations: true };
+        const l = buildLayout(m, album(n), design, ['#aa3311', '#112233', '#eeeeee', '#00ff00', '#000000'], null);
+        const s = l.safe;
+        expect(s.w).toBeGreaterThan(0);
+        expect(s.h).toBeGreaterThan(0);
+        for (const p of l.items) {
+          if (p.type === 'text') {
+            expect(p.x).toBeGreaterThanOrEqual(s.x - 1e-6);
+            expect(p.x + p.width).toBeLessThanOrEqual(s.x + s.w + 1e-6);
+            expect(p.y - m.capHeight(p.face) * p.size).toBeGreaterThanOrEqual(s.y - 1e-6);
+            expect(p.y).toBeLessThanOrEqual(s.y + s.h + 1e-6);
+          } else if (p.type === 'line') {
+            expect(Math.min(p.x1, p.x2)).toBeGreaterThanOrEqual(s.x - 1e-6);
+            expect(Math.max(p.x1, p.x2)).toBeLessThanOrEqual(s.x + s.w + 1e-6);
+            expect(p.y1).toBeGreaterThanOrEqual(s.y - 1e-6);
+            expect(p.y1).toBeLessThanOrEqual(s.y + s.h + 1e-6);
+          } else if (!(p.type === 'rect' && p.role === 'background')) {
+            expect(p.x).toBeGreaterThanOrEqual(s.x - 1e-6);
+            expect(p.x + p.w).toBeLessThanOrEqual(s.x + s.w + 1e-6);
+            expect(p.y).toBeGreaterThanOrEqual(s.y - 1e-6);
+            expect(p.y + p.h).toBeLessThanOrEqual(s.y + s.h + 1e-6);
+          }
+        }
+        // stacking order: cover, then the text block, then tracks, then the footer — no overlaps
+        const coverBottom = l.cover.y + l.cover.h;
+        const below = l.items.filter((p) => p.type !== 'cover' && !(p.type === 'rect' && p.role === 'background'));
+        for (const p of below) {
+          const top = p.type === 'line' ? p.y1 : p.type === 'text' ? p.y - m.capHeight(p.face) * p.size : p.y;
+          expect(top).toBeGreaterThanOrEqual(coverBottom - 1e-6);
+        }
+        expect(l.trackBox.y).toBeGreaterThanOrEqual(coverBottom - 1e-6);
+        expect(l.trackBox.y + l.trackBox.h).toBeLessThanOrEqual(l.footerBox.y + 1e-6);
+        expect(l.footerBox.y + l.footerBox.h).toBeLessThanOrEqual(s.y + s.h + 1e-6);
+        for (const sw of l.items.filter((p) => p.type === 'rect' && p.role === 'swatch')) {
+          if (sw.type === 'rect') expect(sw.y + sw.h).toBeLessThanOrEqual(l.footerBox.y + 1e-6);
+        }
+        // the existing tracklist guarantees
+        expect(texts(l, 'track-title')).toHaveLength(n);
+        for (const role of ['track-title', 'track-number', 'track-duration']) assertInside(l, role, l.trackBox);
+        if (n) expect(l.trackBox.h).toBeGreaterThan(0);
+      });
+    }
+  }
+});
+
 describe('scaling', () => {
   it('scales proportionally between sizes with the same ratio', () => {
     const a = buildLayout(testFonts(), album(12), { ...DEFAULT_DESIGN, sizeId: 'A3', safeMm: 0, bleedMm: 0 }, undefined, null);
