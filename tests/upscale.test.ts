@@ -89,3 +89,74 @@ describe('model files shipped with the build', () => {
     }
   });
 });
+
+describe('engine and tile checks', () => {
+  const W = 40;
+  const H = 30;
+  const src = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      src.set([(x * 6) & 255, (y * 8 + x) & 255, ((x ^ y) * 9) & 255, 255], i);
+    }
+  /** a perfect s× nearest-neighbour "upscale" of a region, as RGB */
+  const blowUp = (r: { x0: number; y0: number; x1: number; y1: number }, s: number) => {
+    const rw = (r.x1 - r.x0) * s;
+    const out = new Float32Array(rw * (r.y1 - r.y0) * s * 3);
+    for (let y = 0; y < (r.y1 - r.y0) * s; y++)
+      for (let x = 0; x < rw; x++)
+        for (let c = 0; c < 3; c++) out[(y * rw + x) * 3 + c] = src[((r.y0 + Math.floor(y / s)) * W + r.x0 + Math.floor(x / s)) * 4 + c];
+    return { out, rw };
+  };
+
+  it('a faithful tile passes; a black, flat, noisy or NaN tile fails', async () => {
+    const { tileMatchesInput } = await import('../src/lib/upscaleCore');
+    const r = { x0: 8, y0: 4, x1: 32, y1: 26 };
+    const { out, rw } = blowUp(r, 4);
+    expect(tileMatchesInput(src, W, r, out, rw, 0, 0, 4)).toBe(true);
+    // small AI-style changes are fine
+    const soft = out.map((v, i) => v + ((i % 7) - 3) * 2);
+    expect(tileMatchesInput(src, W, r, soft, rw, 0, 0, 4)).toBe(true);
+    expect(tileMatchesInput(src, W, r, new Float32Array(out.length), rw, 0, 0, 4)).toBe(false);
+    expect(tileMatchesInput(src, W, r, new Float32Array(out.length).fill(128), rw, 0, 0, 4)).toBe(false);
+    expect(tileMatchesInput(src, W, r, out.map((_, i) => (i * 7919) % 256), rw, 0, 0, 4)).toBe(false);
+    const nan = out.slice();
+    nan[5] = NaN;
+    expect(tileMatchesInput(src, W, r, nan, rw, 0, 0, 4)).toBe(false);
+  });
+
+  it('respects the context margin offset', async () => {
+    const { tileMatchesInput } = await import('../src/lib/upscaleCore');
+    const ctx = { x0: 4, y0: 2, x1: 36, y1: 28 };
+    const core = { x0: 8, y0: 4, x1: 32, y1: 26 };
+    const { out, rw } = blowUp(ctx, 2);
+    expect(tileMatchesInput(src, W, core, out, rw, (core.x0 - ctx.x0) * 2, (core.y0 - ctx.y0) * 2, 2)).toBe(true);
+    expect(tileMatchesInput(src, W, core, out, rw, 0, 0, 2)).toBe(false);
+  });
+
+  it('engine probe: same result within a small average difference only', async () => {
+    const { sameResult, probePatch, MAX_MEAN_DIFF, BACKEND_ORDER } = await import('../src/lib/upscaleCore');
+    expect(BACKEND_ORDER).toEqual(['webgl', 'wasm', 'cpu']);
+    const p = probePatch(src, W, H);
+    expect([p.pw, p.ph, p.buf.length]).toEqual([16, 16, 16 * 16 * 3]);
+    expect(probePatch(src, 10, 3).pw).toBe(10);
+    const ref = Array.from({ length: 300 }, (_, i) => i % 256);
+    expect(sameResult(ref.map((v) => v + 1), ref)).toBe(true);
+    expect(sameResult(ref.map((v) => v + MAX_MEAN_DIFF + 1), ref)).toBe(false);
+    expect(sameResult(ref.map(() => 0), ref)).toBe(false);
+    expect(sameResult([1, NaN], null)).toBe(false);
+    expect(sameResult([1, 2], null)).toBe(true);
+    expect(sameResult([1, 2], [1, 2, 3])).toBe(false);
+  });
+
+  it('time left ignores the warm-up and waits for enough progress', async () => {
+    const { timeLeft, formatTime } = await import('../src/components/UpscalePanel');
+    expect(timeLeft(10_000, 0.01, null, 0)).toBeNull();
+    expect(timeLeft(3_000, 0.03, 1_000, 0.02)).toBeNull();
+    // 10 % done in 10 s after the first tile → 0.5 left at that speed = 50 s
+    expect(timeLeft(11_000, 0.5, 1_000, 0.4)).toBeCloseTo(50, 6);
+    expect(formatTime(45)).toBe('45 s');
+    expect(formatTime(125)).toBe('2 min 5 s');
+    expect(formatTime(3 * 3600 + 600)).toBe('3 h 10 min');
+  });
+});

@@ -4,11 +4,11 @@
  * 'backend', 'progress', then 'done' (transferring the RGBA buffer) or 'error'.
  * Cancelling = the main thread terminates the worker (frees all GPU memory at once).
  */
-import { runUpscale, type CoreInput } from './upscaleCore';
+import { type Backend, runUpscale, type CoreInput } from './upscaleCore';
 
 export type WorkerRequest = { type: 'run' } & CoreInput;
 export type WorkerResponse =
-  | { type: 'backend'; backend: 'webgl' | 'cpu' }
+  | { type: 'backend'; backend: Backend }
   | { type: 'progress'; fraction: number }
   | { type: 'done'; rgba: Uint8ClampedArray }
   | { type: 'error'; message: string };
