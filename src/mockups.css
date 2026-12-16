@@ -1,0 +1,94 @@
+/* Mockups screen (MockupView.tsx). Uses the variables from styles.css. */
+.mockup-card h2 {
+  margin-top: 0;
+}
+.mockup-stage {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 1 / 1;
+  margin: 10px auto 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--stage);
+}
+.mockup-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mockup-wait,
+.mockup-busy {
+  position: absolute;
+  font-size: 14px;
+}
+.mockup-wait {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.mockup-busy {
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+.mockup-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  max-width: 720px;
+  margin: 12px auto 0;
+}
+.mockup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 13px;
+}
+.mockup-field select {
+  width: 100%;
+}
+.mockup-frames .primary {
+  flex: 1 1 220px;
+}
+.mockup-filter {
+  margin-bottom: 10px;
+}
+.mockup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.mockup-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.3;
+  min-height: 0;
+}
+.mockup-pick img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.mockup-pick.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.mockup-fit {
+  margin-top: 0;
+}

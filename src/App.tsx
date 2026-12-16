@@ -11,6 +11,7 @@ import { SourcesPanel } from './components/SourcesPanel';
 import { StylePanel } from './components/StylePanel';
 import { ThemeToggle } from './components/ThemeToggle';
 import { WallView } from './components/WallView';
+import { MockupView } from './components/MockupView';
 import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
 import { buildBackup, parseBackup } from './lib/backup';
 import { type Cover, coverFromBytes, coverFromFile } from './lib/cover';
@@ -27,6 +28,7 @@ import { bgSampleFor } from './lib/spotifyBackground';
 import type { BgSample } from './lib/layout';
 import { coverForProject, thumbFromCover } from './lib/projectCover';
 import { pdfForProject } from './lib/projectPdf';
+import { extrasForProject, posterCanvasForProject } from './lib/projectRaster';
 import { newId, normalizeProject, projectName, PROJECTS_KEY, type Project, readProjects, upsertProject, writeProjects } from './lib/projects';
 import type { SearchResult } from './lib/sources/types';
 import { fetchSpotifyCode, parseSpotifyAlbumId, type SpotifyCode } from './lib/spotify';
@@ -37,7 +39,7 @@ import { textureImage } from './lib/textures';
 import './wall.css';
 
 type Tab = 'edit' | 'design' | 'export' | 'sources';
-type View = 'poster' | 'collection' | 'wall' | 'guide';
+type View = 'poster' | 'collection' | 'wall' | 'mockups' | 'guide';
 
 const OLD_KEY = 'apg:current:v1';
 const CURRENT_KEY = 'apg:currentId:v1';
@@ -57,20 +59,6 @@ const AUTO_SF_COLORS = { sfTitleColor: 'auto', sfDetailColor: 'auto', sfTrackCol
 /** A stored sticker plus an object URL for the preview (revoked when replaced) */
 function stickerWithUrl(s: StoredSticker): NonNullable<ExtraImages['sticker']> {
   return { ...s, url: URL.createObjectURL(new Blob([s.bytes as BlobPart], { type: s.mime })) };
-}
-
-/** A saved poster's texture tile and sticker, for exports made without opening it */
-async function extrasForProject(p: Project): Promise<ExtraImages | null> {
-  const tid = p.design.textureId;
-  const texture =
-    tid && tid !== 'none'
-      ? await textureImage(tid).then(
-          (t) => ({ bytes: t.bytes, mime: t.mime, url: t.url, tilePx: t.tilePx }),
-          () => null,
-        )
-      : null;
-  const sticker = p.design.stickerOn ? await getSticker(p.id) : null;
-  return texture || sticker ? { texture, sticker } : null;
 }
 
 /** Saved posters, with a one-time move of the chunk-1 single autosave into the list. */
@@ -714,6 +702,7 @@ export default function App() {
             ['poster', 'Poster'],
             ['collection', 'My posters'],
             ['wall', 'Wall'],
+            ['mockups', 'Mockups'],
             ['guide', 'Guide'],
           ] as [View, string][]
         ).map(([v, label]) => (
@@ -749,6 +738,8 @@ export default function App() {
           <WallView projects={projects} covers={wallCoverUrls} renderPoster={renderWallPoster} kv={localStorage} />
         </section>
       )}
+
+      {view === 'mockups' && <MockupView projects={projects} currentId={currentId} makePoster={posterCanvasForProject} />}
 
       {view === 'poster' && (
         <main className="layout">

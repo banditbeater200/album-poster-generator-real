@@ -641,13 +641,23 @@ button.icon {
 }
 .views {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 .views button {
   padding-left: 4px;
   padding-right: 4px;
   font-size: 15px;
   white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .views {
+    gap: 4px;
+  }
+  .views button {
+    font-size: 13px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
 }
 
 /* Number boxes */

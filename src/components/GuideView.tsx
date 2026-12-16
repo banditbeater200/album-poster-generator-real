@@ -50,6 +50,9 @@ const SECTIONS: Section[] = [
           <B>Wall</B>: see your posters side by side at their real sizes.
         </li>
         <li>
+          <B>Mockups</B>: see your posters framed in a real room and download the picture.
+        </li>
+        <li>
           <B>Guide</B>: this page.
         </li>
       </ul>
@@ -432,6 +435,39 @@ const SECTIONS: Section[] = [
         </li>
         <li>If the posters don’t fit on the wall width, it tells you.</li>
       </ul>
+    ),
+  },
+  {
+    id: 'mockups',
+    title: 'Mockups: see a poster framed in a room',
+    body: (
+      <>
+        <ol>
+          <li>Save at least one poster (posters save themselves as you make them).</li>
+          <li>
+            Open <strong>Mockups</strong> at the top. The big picture shows the room you picked with your poster in it.
+          </li>
+          <li>
+            Under <strong>Rooms</strong>, tap a room. <em>One poster</em> shows rooms with a single frame;{' '}
+            <em>Several</em> shows rooms with 2, 3 or 4 frames.
+          </li>
+          <li>
+            Pick which poster goes in each frame with the <strong>Poster</strong> (or <strong>Frame 1, 2…</strong>) boxes. The
+            poster open in the editor is listed first.
+          </li>
+          <li>
+            Tap <strong>Download picture (JPG)</strong> to save it (1800 × 1800 px), ready to share or post.
+          </li>
+        </ol>
+        <p>
+          <strong>When the frame’s shape differs</strong> from your poster’s: <em>Whole poster</em> shows all of it with a
+          little white border; <em>Fill frame</em> fills the frame and trims the edges a little.
+        </p>
+        <p>
+          The light and shadows of the room fall across your poster, just like in the photo. The site remembers the last
+          room and your choices.
+        </p>
+      </>
     ),
   },
   {

@@ -35,26 +35,16 @@ export interface RasterResult {
   heightPx: number;
 }
 
-async function draw(
+/** Draw every primitive of `layout` onto `ctx`, whose units are already mm (page coordinates). */
+export function paintLayout(
+  ctx: CanvasRenderingContext2D,
   layout: Layout,
   cover: ImageBitmap | null,
-  dpi: number,
-  type: string,
   bitmaps: Map<string, ImageBitmap>,
-): Promise<RasterResult> {
-  const k = dpi / 25.4; // px per mm
-  const w = Math.round(layout.pageW * k);
-  const h = Math.round(layout.pageH * k);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' } as CanvasRenderingContext2DSettings);
-  if (!ctx) throw new Error('canvas');
-  ctx.scale(k, k);
+): void {
   if ('fontKerning' in ctx) (ctx as CanvasRenderingContext2D & { fontKerning: string }).fontKerning = 'none';
   ctx.textBaseline = 'alphabetic';
   ctx.imageSmoothingQuality = 'high';
-
   for (const p of layout.items) {
     switch (p.type) {
       case 'rect':
@@ -155,6 +145,25 @@ async function draw(
       }
     }
   }
+}
+
+async function draw(
+  layout: Layout,
+  cover: ImageBitmap | null,
+  dpi: number,
+  type: string,
+  bitmaps: Map<string, ImageBitmap>,
+): Promise<RasterResult> {
+  const k = dpi / 25.4; // px per mm
+  const w = Math.round(layout.pageW * k);
+  const h = Math.round(layout.pageH * k);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { colorSpace: 'srgb' } as CanvasRenderingContext2DSettings);
+  if (!ctx) throw new Error('canvas');
+  ctx.scale(k, k);
+  paintLayout(ctx, layout, cover, bitmaps);
   const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, type, 0.95));
   // free the memory straight away (matters on phones)
   canvas.width = 1;
@@ -189,6 +198,42 @@ export async function renderRaster(
       }
     }
     throw new Error('This browser could not create the image. Try the PDF instead, or use a computer.');
+  } finally {
+    cover?.close();
+    bitmaps.forEach((b) => b.close());
+  }
+}
+
+/**
+ * The poster's trimmed area (no bleed) as a canvas whose longer side is `longPx`, for mockups.
+ * The caller owns the canvas (set its size to 1×1 when done to free memory on phones).
+ */
+export async function renderTrimCanvas(
+  layout: Layout,
+  coverBytes: Blob | null,
+  images: PosterImages | null,
+  longPx: number,
+): Promise<HTMLCanvasElement> {
+  const cover = coverBytes ? await createImageBitmap(coverBytes).catch(() => null) : null;
+  const bitmaps = new Map<string, ImageBitmap>();
+  for (const [key, img] of images ?? []) {
+    try {
+      bitmaps.set(key, await createImageBitmap(new Blob([img.bytes as BlobPart], { type: img.mime })));
+    } catch {
+      /* drawn as its flat fill */
+    }
+  }
+  try {
+    const k = longPx / Math.max(layout.trim.w, layout.trim.h);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(layout.trim.w * k));
+    canvas.height = Math.max(1, Math.round(layout.trim.h * k));
+    const ctx = canvas.getContext('2d', { colorSpace: 'srgb' } as CanvasRenderingContext2DSettings);
+    if (!ctx) throw new Error('canvas');
+    ctx.scale(k, k);
+    ctx.translate(-layout.trim.x, -layout.trim.y);
+    paintLayout(ctx, layout, cover, bitmaps);
+    return canvas;
   } finally {
     cover?.close();
     bitmaps.forEach((b) => b.close());
