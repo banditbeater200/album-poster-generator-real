@@ -75,6 +75,16 @@ export function buildLayout(
       showRuntime: design.sfShowRuntime !== false,
       showSpotify: design.sfShowSpotify !== false,
       showSwatches: design.sfShowSwatches !== false,
+      titleFace: sfTitleFace(design),
+      titleScale: pct(design.sfTitleSize, 70, 150),
+      trackScale: pct(design.sfTrackSize, 70, 130),
+      detailScale: pct(design.sfDetailSize, 70, 150),
+      upperTitle: !!design.sfUpperTitle,
+      upperTracks: !!design.sfUpperTracks,
+      align: design.sfAlign === 'left' ? 'left' : 'right',
+      coverScale: pct(design.sfCoverSize, 50, 100),
+      coverPos: (['top', 'middle', 'low'] as const).find((p) => p === design.sfCoverPos) ?? 'auto',
+      swap: !!design.sfSwap,
       date: formatLongDate(album.releaseDate),
       runtime: totalRuntime(album),
       sample: extra.bgSample ?? null,
@@ -100,9 +110,23 @@ export function fileNameFor(album: AlbumData, design: Design, ext: string): stri
   return exportFileName(album.artist || 'Unknown Artist', title || 'Untitled', size.fileLabel, ext);
 }
 
+/** A percentage setting as a multiplier, clamped; anything missing or broken counts as 100 %. */
+function pct(v: unknown, min: number, max: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) / 100 : 1;
+}
+
+/** The Spotify-style title face, when a separate title font is picked (null = the normal one). */
+export function sfTitleFace(design: Design): string | null {
+  const id = design.sfTitleFont;
+  return design.layoutId === 'spotify' && id && id !== 'same' ? getFontPair(id).title : null;
+}
+
 /** Every font face a poster with this design needs loaded before it can be laid out. */
 export function requiredFaces(design: Design): string[] {
   const faces = facesOf(getFontPair(design.fontPairId));
+  const tf = sfTitleFace(design);
+  if (tf) faces.push(tf);
   if (design.advisory) faces.push(ADVISORY_FACES.big, ADVISORY_FACES.small);
   return Array.from(new Set(faces));
 }

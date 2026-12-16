@@ -220,6 +220,41 @@ const SECTIONS: Section[] = [
           <em>Full image</em> it softly darkens only the area behind the text. Raise it if the tracklist is hard to
           read; set it to 0 for bright, airy covers.
         </p>
+        <h4>Arrange: move the parts</h4>
+        <ul>
+          <li>
+            <strong>Cover size</strong> (50–100 %) makes the square cover smaller. Then pick where it sits:{' '}
+            <B>Normal</B>, <B>Top</B>, <B>Middle</B> or <B>Low</B>. This works with <em>Blurred cover</em> and{' '}
+            <em>Solid colour</em>; Full image and Fade always fill the top.
+          </li>
+          <li>
+            <strong>Tracklist on the right</strong> swaps the sides: tracklist right, title and bars left.
+          </li>
+        </ul>
+        <h4>Text: font, size, capitals, alignment</h4>
+        <ul>
+          <li>
+            <strong>Title &amp; artist font</strong>: pick a different font just for the big text (for example{' '}
+            <em>Bebas</em> or <em>Anton</em> for a bold, tall look). <em>Same as Fonts below</em> keeps the normal one.
+          </li>
+          <li>
+            Three size sliders: <strong>Title &amp; artist</strong>, <strong>Tracklist</strong> and{' '}
+            <strong>Date &amp; time</strong>. If you make something too big, the poster shrinks it just enough to fit, so
+            nothing ever runs off the page or overlaps.
+          </li>
+          <li>
+            <strong>CAPITALS</strong> switches turn the title and artist, or the tracklist, into capital letters.
+          </li>
+          <li>
+            <B>Align right</B> (like Spotify) or <B>Align left</B> for the title, date, bars and colour blocks.
+          </li>
+          <li>
+            <B>Reset arrange &amp; text</B> puts all of these back to normal.
+          </li>
+          <li>
+            Like your look? Save it in <em>Styles</em> at the top of Design. All of these settings are saved with it.
+          </li>
+        </ul>
         <h4>Text colours</h4>
         <ul>
           <li>

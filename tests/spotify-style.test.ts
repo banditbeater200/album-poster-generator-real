@@ -55,7 +55,7 @@ const overlaps = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
 
 const RIGHT_ROLES = ['artist', 'title', 'sf-date', 'sf-runtime'];
 
-function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe') {
+function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe', o: { left?: boolean; swap?: boolean } = {}) {
   const area = where === 'safe' ? l.safe : l.trim;
   for (const p of l.items) {
     if ('role' in p && p.role && EXEMPT.has(p.role)) continue;
@@ -67,9 +67,9 @@ function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe') {
     expect(r.y + r.h, `${what} bottom`).toBeLessThanOrEqual(area.y + area.h + E);
   }
   expect(texts(l, 'track-title')).toHaveLength(n);
-  // right column: one right edge
+  // right column: one right edge (or one left edge when left-aligned)
   const right = texts(l).filter((t) => RIGHT_ROLES.includes(t.role));
-  const edges = right.map((t) => t.x + t.width);
+  const edges = right.map((t) => (o.left ? t.x : t.x + t.width));
   for (const e of edges) expect(e).toBeCloseTo(edges[0], 6);
   // tracklist stays left of the right column, the swatches and the Spotify row
   const tracks = texts(l).filter((t) => t.role.startsWith('track-'));
@@ -78,9 +78,15 @@ function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe') {
     ...l.items.filter((p) => (p.type === 'rect' && p.role === 'swatch') || p.type === 'path' || p.type === 'spotify').map(box),
   ];
   if (tracks.length && rightStuff.length) {
-    const maxTrack = Math.max(...tracks.map((t) => t.x + t.width));
-    const minRight = Math.min(...rightStuff.map((r) => r.x));
-    expect(maxTrack).toBeLessThanOrEqual(minRight + E);
+    if (o.swap) {
+      const minTrack = Math.min(...tracks.map((t) => t.x));
+      const maxRight = Math.max(...rightStuff.map((r) => r.x + r.w));
+      expect(maxRight).toBeLessThanOrEqual(minTrack + E);
+    } else {
+      const maxTrack = Math.max(...tracks.map((t) => t.x + t.width));
+      const minRight = Math.min(...rightStuff.map((r) => r.x));
+      expect(maxTrack).toBeLessThanOrEqual(minRight + E);
+    }
   }
   const tb = texts(l).filter((t) => t.text).map(box);
   for (let i = 0; i < tb.length; i++) for (let j = i + 1; j < tb.length; j++) expect(overlaps(tb[i], tb[j]), `text ${i}/${j}`).toBe(false);
@@ -502,5 +508,67 @@ describe('overlays in every layout', () => {
     const tall = stickerRect(500, 700, { x: 50, y: 50, size: 100, aspect: 3 })!;
     expect(tall.h).toBeCloseTo(700);
     expect(stickerRect(500, 700, { x: 50, y: 50, size: 20, aspect: 0 })).toBeNull();
+  });
+});
+
+describe('Spotify style: arrange and text options', () => {
+  it('every size × option combination stays inside the safe area without overlaps', () => {
+    for (const preset of SIZE_PRESETS) {
+      for (const swap of [false, true]) {
+        for (const left of [false, true]) {
+          for (const [ts, tr, dt] of [[70, 70, 70], [150, 130, 150]]) {
+            for (const n of [0, 13, 39]) {
+              const d = sf({ sizeId: preset.id, sfSwap: swap, sfAlign: left ? 'left' : 'right', sfTitleSize: ts, sfTrackSize: tr, sfDetailSize: dt, sfUpperTitle: true, sfUpperTracks: true, sfTitleFont: 'bebas', sfCoverSize: 60, sfCoverPos: 'middle' });
+              const l = buildLayout(testFonts(), album(n), d, PAL, spotify, { bgSample: SAMPLE });
+              check(l, n, 'safe', { left, swap });
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('title font, capitals and sizes are applied', () => {
+    const base = buildLayout(testFonts(), album(9), sf(), PAL, null, { bgSample: SAMPLE });
+    const l = buildLayout(testFonts(), album(9), sf({ sfTitleFont: 'bebas', sfUpperTitle: true, sfUpperTracks: true, sfTrackSize: 120, sfDetailSize: 130 }), PAL, null, { bgSample: SAMPLE });
+    const bebas = FONT_PAIRS.find((f) => f.id === 'bebas')!.title;
+    for (const t of [...texts(l, 'artist'), ...texts(l, 'title')]) {
+      expect(t.face).toBe(bebas);
+      expect(t.text).toBe(t.text.toUpperCase());
+    }
+    for (const t of texts(l, 'track-title')) expect(t.text).toBe(t.text.toUpperCase());
+    expect(texts(l, 'track-title')[0].size).toBeGreaterThan(texts(base, 'track-title')[0].size * 1.1);
+    expect(texts(l, 'sf-date')[0].size).toBeGreaterThan(texts(base, 'sf-date')[0].size * 1.2);
+    // 'same' keeps the normal face
+    expect(texts(base, 'title')[0].face).toBe(FONT_PAIRS.find((f) => f.id === DEFAULT_DESIGN.fontPairId)!.bodyBold);
+  });
+
+  it('cover size shrinks the square cover and the position moves it', () => {
+    const full = buildLayout(testFonts(), album(9), sf(), PAL, null, { bgSample: SAMPLE });
+    const ys: Record<string, number> = {};
+    for (const pos of ['top', 'middle', 'low'] as const) {
+      const l = buildLayout(testFonts(), album(9), sf({ sfCoverSize: 60, sfCoverPos: pos }), PAL, null, { bgSample: SAMPLE });
+      // 60 % of the full text width (50×70: 500 − 2 × 27.5 mm margins)
+      expect(l.cover.w).toBeCloseTo((l.trim.w - 2 * Math.min(l.trim.w, l.trim.h) * 0.055) * 0.6, 3);
+      expect(l.cover.w).toBeLessThan(full.cover.w);
+      expect(l.cover.x + l.cover.w / 2).toBeCloseTo(l.trim.x + l.trim.w / 2, 6);
+      ys[pos] = l.cover.y;
+    }
+    expect(ys.top).toBeLessThan(ys.middle);
+    expect(ys.middle).toBeLessThan(ys.low);
+  });
+
+  it('swap puts the tracklist on the right', () => {
+    const l = buildLayout(testFonts(), album(9), sf({ sfSwap: true }), PAL, null, { bgSample: SAMPLE });
+    const tx = Math.min(...texts(l, 'track-number').map((t) => t.x));
+    const title = texts(l, 'title')[0];
+    expect(title.x).toBeLessThan(tx);
+  });
+
+  it('old saves get the new defaults and the options are part of a saved style', () => {
+    for (const k of ['sfTitleFont', 'sfTitleSize', 'sfTrackSize', 'sfDetailSize', 'sfUpperTitle', 'sfUpperTracks', 'sfAlign', 'sfCoverSize', 'sfCoverPos', 'sfSwap'])
+      expect(STYLE_FIELDS).toContain(k);
+    const d = normalizeProject({ id: 'x', design: { layoutId: 'spotify' } as Design }).design;
+    expect(d).toMatchObject({ sfTitleFont: 'same', sfTitleSize: 100, sfAlign: 'right', sfCoverSize: 100, sfCoverPos: 'auto', sfSwap: false });
   });
 });

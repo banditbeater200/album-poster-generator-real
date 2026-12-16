@@ -91,6 +91,20 @@ export interface SpotifyStyleInput {
   showRuntime: boolean;
   showSpotify: boolean;
   showSwatches: boolean;
+  /** face for artist + title; null/undefined = the font pair's bold body face */
+  titleFace?: string | null;
+  /** size multipliers, 1 = normal */
+  titleScale?: number;
+  trackScale?: number;
+  detailScale?: number;
+  upperTitle?: boolean;
+  upperTracks?: boolean;
+  align?: 'right' | 'left';
+  /** cover size multiplier 0.5–1 (blur and solid backgrounds) */
+  coverScale?: number;
+  coverPos?: 'auto' | 'top' | 'middle' | 'low';
+  /** tracklist on the right, title column on the left */
+  swap?: boolean;
   /** already formatted, e.g. "August 28, 2026" */
   date: string;
   /** already formatted, e.g. "51:02" */

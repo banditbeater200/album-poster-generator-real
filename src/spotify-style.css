@@ -103,3 +103,15 @@
   color: var(--warn);
   font-size: 12px;
 }
+
+/* Arrange + Text controls */
+.sf-field {
+  margin: 0.35rem 0;
+}
+.sf-field select {
+  width: 100%;
+}
+.sf-reset {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}

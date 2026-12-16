@@ -56,6 +56,22 @@ export interface Design {
   sfShowRuntime: boolean;
   sfShowSpotify: boolean;
   sfShowSwatches: boolean;
+  /** 'same' (the font pair's bold body face) or a font pair id whose title face is used for artist + title */
+  sfTitleFont: string;
+  /** text sizes, % of normal: title + artist 70–150, tracklist 70–130, date + time 70–150 */
+  sfTitleSize: number;
+  sfTrackSize: number;
+  sfDetailSize: number;
+  sfUpperTitle: boolean;
+  sfUpperTracks: boolean;
+  /** title column alignment */
+  sfAlign: 'right' | 'left';
+  /** cover size, 50–100 % (Blurred cover and Solid colour backgrounds) */
+  sfCoverSize: number;
+  /** where a smaller cover sits in the space above (or beside) the text */
+  sfCoverPos: 'auto' | 'top' | 'middle' | 'low';
+  /** tracklist on the right, title column on the left */
+  sfSwap: boolean;
 
   // Overlays (every layout)
   textureId: 'none' | 'paper' | 'grain' | 'grunge' | 'dust';
@@ -105,6 +121,16 @@ export const DEFAULT_DESIGN: Design = {
   sfShowRuntime: true,
   sfShowSpotify: true,
   sfShowSwatches: true,
+  sfTitleFont: 'same',
+  sfTitleSize: 100,
+  sfTrackSize: 100,
+  sfDetailSize: 100,
+  sfUpperTitle: false,
+  sfUpperTracks: false,
+  sfAlign: 'right',
+  sfCoverSize: 100,
+  sfCoverPos: 'auto',
+  sfSwap: false,
   textureId: 'none',
   textureStrength: 40,
   advisory: false,
