@@ -5,9 +5,12 @@ import type { SearchResult } from '../lib/sources/types';
 interface Props {
   onPick: (r: SearchResult) => void;
   busy: boolean;
+  /** keep the result list open after a pick (adding several albums), and mark picked ones */
+  keepResults?: boolean;
 }
 
-export function SearchBox({ onPick, busy }: Props) {
+export function SearchBox({ onPick, busy, keepResults }: Props) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [term, setTerm] = useState('');
   const [mode, setMode] = useState<SearchMode>('auto');
   const [results, setResults] = useState<SearchResult[] | null>(null);
@@ -74,10 +77,11 @@ export function SearchBox({ onPick, busy }: Props) {
             <li key={`${r.source}:${r.id}`}>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || picked.has(`${r.source}:${r.id}`)}
                 onClick={() => {
                   onPick(r);
-                  setResults(null);
+                  if (keepResults) setPicked((s) => new Set(s).add(`${r.source}:${r.id}`));
+                  else setResults(null);
                 }}
               >
                 {r.thumbUrl ? (
@@ -94,7 +98,7 @@ export function SearchBox({ onPick, busy }: Props) {
                     {r.type ? ` · ${r.type}` : ''}
                   </span>
                 </span>
-                <span className="src-tag">{r.source === 'itunes' ? 'iTunes' : 'MB'}</span>
+                <span className="src-tag">{picked.has(`${r.source}:${r.id}`) ? '✓ Added' : r.source === 'itunes' ? 'iTunes' : 'MB'}</span>
               </button>
             </li>
           ))}

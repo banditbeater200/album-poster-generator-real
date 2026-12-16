@@ -1,0 +1,128 @@
+/* Wall preview (WallView.tsx). Uses the variables from styles.css. */
+.wall-surface {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ebe8e2 0%, #e4e0d9 100%);
+}
+.wall-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.02));
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+.wall-item {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wall-poster {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.wall-poster > svg,
+.wall-poster > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wall-poster > img {
+  object-fit: cover;
+}
+.wall-plain {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+  background: var(--card);
+  overflow: hidden;
+}
+.wall-label {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.wall-summary {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.wall-empty {
+  margin: 8px 0;
+  text-align: center;
+}
+.wall-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.wall-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wall-move {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+}
+.wall-list-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.wall-list-text strong,
+.wall-list-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wall-list-text span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wall-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+.wall-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.wall-field > span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.wall-seg {
+  margin-top: 0;
+}
+.wall-seg button {
+  min-height: 44px;
+  padding: 6px 14px;
+}
