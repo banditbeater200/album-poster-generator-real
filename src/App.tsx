@@ -30,7 +30,7 @@ import { pdfForProject } from './lib/projectPdf';
 import { newId, normalizeProject, projectName, PROJECTS_KEY, type Project, readProjects, upsertProject, writeProjects } from './lib/projects';
 import type { SearchResult } from './lib/sources/types';
 import { fetchSpotifyCode, parseSpotifyAlbumId, type SpotifyCode } from './lib/spotify';
-import { applyStyle, readStyles, STYLES_KEY, type StylePreset, styleFrom, writeStyles } from './lib/styles';
+import { applyStyle, READY_STYLES, readStyles, STYLES_KEY, type StylePreset, styleFrom, writeStyles } from './lib/styles';
 import { zipSequential } from './lib/zip';
 import { deleteSticker, getSticker, prepareSticker, putSticker, type StoredSticker } from './lib/stickerStore';
 import { textureImage } from './lib/textures';
@@ -512,7 +512,7 @@ export default function App() {
 
   function styleById(styleId: string): Partial<Design> | null {
     if (styleId === CURRENT_STYLE) return design;
-    return styles.find((s) => s.id === styleId) ?? null;
+    return styles.find((s) => s.id === styleId) ?? READY_STYLES.find((s) => s.id === styleId) ?? null;
   }
 
   function applyStyleTo(ids: string[], styleId: string) {
@@ -807,6 +807,15 @@ export default function App() {
               )}
               {tab === 'design' && layout && (
                 <>
+                  <StylePanel
+                    styles={styles}
+                    onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}
+                    onApply={(id) => {
+                      const s = styleById(id);
+                      if (s) setDesign((d) => applyStyle(d, s));
+                    }}
+                    onDelete={(id) => setStyles((l) => l.filter((s) => s.id !== id))}
+                  />
                   {!isDemo && (
                     <UpscalePanel cover={cover} printedCoverMm={layout.cover.w} onUpscaled={(r) => void upscaled(r)} />
                   )}
@@ -821,15 +830,6 @@ export default function App() {
                     stickerError={stickerError}
                     onStickerUpload={(f) => void uploadSticker(f)}
                     onStickerRemove={removeSticker}
-                  />
-                  <StylePanel
-                    styles={styles}
-                    onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}
-                    onApply={(id) => {
-                      const s = styles.find((x) => x.id === id);
-                      if (s) setDesign((d) => applyStyle(d, s));
-                    }}
-                    onDelete={(id) => setStyles((l) => l.filter((s) => s.id !== id))}
                   />
                 </>
               )}

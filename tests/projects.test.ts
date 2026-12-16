@@ -51,3 +51,25 @@ describe('series styles', () => {
     expect(readStyles(s)).toEqual([st]);
   });
 });
+
+describe('ready-made styles', () => {
+  it('has one per layout plus Spotify variants, all with unique ready: ids', async () => {
+    const { READY_STYLES, isReadyStyle } = await import('../src/lib/styles');
+    const { LAYOUTS } = await import('../src/config/layouts');
+    const ids = READY_STYLES.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every(isReadyStyle)).toBe(true);
+    for (const l of LAYOUTS) expect(READY_STYLES.some((s) => s.layoutId === l.id)).toBe(true);
+    expect(READY_STYLES.filter((s) => s.layoutId === 'spotify').map((s) => s.sfBackground)).toEqual(['blur', 'full', 'fade', 'solid']);
+  });
+
+  it('changes the look but never the paper size or margins', async () => {
+    const { READY_STYLES, applyStyle } = await import('../src/lib/styles');
+    const { DEFAULT_DESIGN } = await import('../src/lib/model');
+    const mine = { ...DEFAULT_DESIGN, sizeId: 'a4', customWidthCm: 21, customHeightCm: 29.7, bleedMm: 5, safeMm: 15, advisory: true };
+    const out = applyStyle(mine, READY_STYLES.find((s) => s.id === 'ready:spotify-full')!);
+    expect(out.layoutId).toBe('spotify');
+    expect(out.sfBackground).toBe('full');
+    expect([out.sizeId, out.customWidthCm, out.customHeightCm, out.bleedMm, out.safeMm, out.advisory]).toEqual(['a4', 21, 29.7, 5, 15, true]);
+  });
+});

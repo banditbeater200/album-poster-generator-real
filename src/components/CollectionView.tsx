@@ -5,6 +5,7 @@ import { type Project, projectName } from '../lib/projects';
 import type { SearchResult } from '../lib/sources/types';
 import type { StylePreset } from '../lib/styles';
 import { SearchBox } from './SearchBox';
+import { StyleOptions } from './StyleOptions';
 
 interface Props {
   projects: Project[];
@@ -54,11 +55,7 @@ export function CollectionView(props: Props) {
           <span>Style for new posters</span>
           <select value={newStyle} onChange={(e) => setNewStyle(e.target.value)}>
             <option value={CURRENT_STYLE}>Same as the poster that’s open</option>
-            {styles.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            <StyleOptions styles={styles} />
           </select>
         </label>
       </section>
@@ -135,17 +132,16 @@ export function CollectionView(props: Props) {
           <div className="apply-row">
             <select value={applyId} onChange={(e) => setApplyId(e.target.value)} aria-label="Style to apply">
               <option value="">Choose a style…</option>
-              {styles.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <StyleOptions styles={styles} />
             </select>
             <button type="button" disabled={!ids.length || !applyId} onClick={() => props.onApplyStyle(ids, applyId)}>
               Apply style
             </button>
           </div>
-          {!styles.length && <p className="muted small">Save a style first: open a poster, then Design → Series style.</p>}
+          <p className="muted small">
+            Ready-made styles change only the look, never the paper size. To save your own, open a poster and go to Design →
+            Styles.
+          </p>
 
           <button
             type="button"

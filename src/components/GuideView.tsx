@@ -149,11 +149,13 @@ const SECTIONS: Section[] = [
             <strong>Show guides</strong> draws the cut line, bleed and safe area on the preview only. They are never printed.
           </li>
         </ul>
-        <h4>Series style</h4>
+        <h4>Styles</h4>
         <p>
-          At the bottom of Design. Type a name (for example <em>Living room</em>) and tap <B>Save</B>. That saves the
-          template, fonts, size, margins and title options. Tap <B>Use</B> on a saved style to give the open poster the same
-          look, or apply it to many posters at once in <B>My posters</B>.
+          The <B>Styles</B> box is at the top of Design. Choose a ready-made style (for example <em>Spotify style — full
+          image</em>) and tap <B>Use</B>. Ready-made styles change only the look, never the paper size. To save your own,
+          type a name (for example <em>Living room</em>) and tap <B>Save</B>: that keeps the layout, colours, fonts, size,
+          margins and title options. Your saved styles then appear in every style list, so you can also apply one to many
+          posters at once in <B>My posters</B>.
         </p>
       </>
     ),
@@ -284,7 +286,7 @@ const SECTIONS: Section[] = [
             in <B>Edit</B>.
           </li>
           <li>
-            Making a set? Save the look with <em>Series style</em> (Design tab) and apply it to other posters in{' '}
+            Making a set? Save the look in <em>Styles</em> (top of the Design tab) and apply it to other posters in{' '}
             <B>My posters</B>.
           </li>
         </ul>
