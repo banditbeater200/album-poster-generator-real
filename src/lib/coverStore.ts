@@ -21,7 +21,16 @@ function open(): Promise<IDBDatabase> {
       if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
       const req = indexedDB.open(DB, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Safari can drop the connection in the background: forget it so the next call reopens
+        db.onclose = () => (dbPromise = null);
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
     dbPromise.catch(() => (dbPromise = null));
@@ -30,16 +39,21 @@ function open(): Promise<IDBDatabase> {
 }
 
 function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return open().then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        const t = db.transaction(STORE, mode);
-        const req = run(t.objectStore(STORE));
-        t.oncomplete = () => resolve(req.result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
-      }),
-  );
+  return open()
+    .then(
+      (db) =>
+        new Promise<T>((resolve, reject) => {
+          const t = db.transaction(STORE, mode);
+          const req = run(t.objectStore(STORE));
+          t.oncomplete = () => resolve(req.result);
+          t.onerror = () => reject(t.error);
+          t.onabort = () => reject(t.error);
+        }),
+    )
+    .catch((e) => {
+      dbPromise = null;
+      throw e;
+    });
 }
 
 export async function putCover(id: string, c: StoredCover): Promise<void> {

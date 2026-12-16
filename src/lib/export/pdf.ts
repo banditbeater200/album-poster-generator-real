@@ -1,5 +1,6 @@
 import fontkit from '@pdf-lib/fontkit';
 import {
+  BlendMode,
   clip,
   endPath,
   PDFDocument,
@@ -29,7 +30,16 @@ export interface PdfOptions {
   author?: string;
   /** face id → TTF bytes for every face the layout uses */
   fontBytes: Map<string, Uint8Array>;
+  /** generated images by key ('sf-blur', 'ramp-…', 'texture', 'sticker'), JPEG or PNG bytes */
+  images?: Map<string, { bytes: Uint8Array; kind: 'jpg' | 'png' }>;
 }
+
+const BLEND: Record<string, BlendMode> = {
+  multiply: BlendMode.Multiply,
+  screen: BlendMode.Screen,
+  overlay: BlendMode.Overlay,
+  'soft-light': BlendMode.SoftLight,
+};
 
 const color = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
@@ -72,6 +82,24 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
 
   let image: PDFImage | null = null;
   if (cover) image = cover.kind === 'jpg' ? await doc.embedJpg(cover.bytes) : await doc.embedPng(cover.bytes);
+
+  // every generated image is embedded once, however often it is drawn
+  const embedded = new Map<string, PDFImage | null>();
+  const imageFor = async (key: string) => {
+    if (!embedded.has(key)) {
+      const src = opts.images?.get(key);
+      let img: PDFImage | null = null;
+      if (src) {
+        try {
+          img = src.kind === 'jpg' ? await doc.embedJpg(src.bytes) : await doc.embedPng(src.bytes);
+        } catch {
+          img = null;
+        }
+      }
+      embedded.set(key, img);
+    }
+    return embedded.get(key) ?? null;
+  };
 
   // PDF origin is bottom-left; layout origin is top-left
   const X = (mm: number) => mmToPt(mm);
@@ -123,6 +151,38 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
           page.pushOperators(popGraphicsState());
         } else {
           page.drawRectangle({ x, y, width: w, height: h, color: color(p.fill) });
+        }
+        break;
+      }
+      case 'bgimage': {
+        const img = await imageFor(p.key);
+        const op = p.opacity !== undefined && p.opacity < 1 ? { opacity: p.opacity } : {};
+        if (img) page.drawImage(img, { x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), ...op });
+        else if (!p.key.startsWith('ramp'))
+          page.drawRectangle({ x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), color: color(p.fill), ...op });
+        break;
+      }
+      case 'path':
+        page.drawSvgPath(p.d, { x: X(p.x), y: Y(p.y), scale: PT_PER_MM, color: color(p.fill), borderWidth: 0 });
+        break;
+      case 'sticker': {
+        const img = await imageFor('sticker');
+        if (img) page.drawImage(img, { x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h) });
+        break;
+      }
+      case 'texture': {
+        const img = await imageFor('texture');
+        if (!img || p.opacity <= 0) break;
+        // tile it (one embedded image drawn repeatedly); very small tiles on huge pages get bigger
+        let tile = p.tileMm;
+        while ((p.w / tile) * (p.h / tile) > 2500) tile *= 1.5;
+        const t = mmToPt(tile);
+        for (let ty = 0; ty < p.h; ty += tile) {
+          for (let tx = 0; tx < p.w; tx += tile) {
+            page.drawImage(img, {
+              x: X(p.x + tx), y: Y(p.y + ty) - t, width: t, height: t, opacity: p.opacity, blendMode: BLEND[p.blend] ?? BlendMode.Normal,
+            });
+          }
         }
         break;
       }

@@ -1,7 +1,7 @@
 import type { Design } from './model';
 import type { KeyValue } from './projects';
 
-/** The parts of a Design that make up a "series style". Everything else (none today) stays per poster. */
+/** The parts of a Design that make up a "series style". Everything else (advisory badge, sticker) stays per poster. */
 export const STYLE_FIELDS = [
   'layoutId',
   'templateId',
@@ -14,6 +14,21 @@ export const STYLE_FIELDS = [
   'cleanTitles',
   'removeFeat',
   'showDurations',
+  'sfBackground',
+  'sfDarken',
+  'sfTitleColor',
+  'sfDetailColor',
+  'sfTrackColor',
+  'sfBarsColor',
+  'sfSpotify',
+  'sfShowTracks',
+  'sfShowArtist',
+  'sfShowDate',
+  'sfShowRuntime',
+  'sfShowSpotify',
+  'sfShowSwatches',
+  'textureId',
+  'textureStrength',
 ] as const satisfies readonly (keyof Design)[];
 
 export type StyleFields = Pick<Design, (typeof STYLE_FIELDS)[number]>;

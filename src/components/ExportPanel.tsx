@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { getFontPair, facesOf } from '../config/fonts';
 import { resolveSize } from '../config/sizes';
 import { type Cover, pdfReadyImage } from '../lib/cover';
 import { downloadBlob } from '../lib/download';
@@ -8,28 +7,44 @@ import { achievableDpi, isMobileBrowser, renderRaster } from '../lib/export/rast
 import { fontRegistry } from '../lib/fonts';
 import type { Layout } from '../lib/layout';
 import type { AlbumData, Design } from '../lib/model';
-import { fileNameFor } from '../lib/poster';
+import { fileNameFor, requiredFaces } from '../lib/poster';
+import { buildPosterImages, type ExtraImages, pdfEmbeddable } from '../lib/posterImages';
 
 interface Props {
   layout: Layout;
   album: AlbumData;
   design: Design;
   cover: Cover | null;
+  /** texture tile + sticker image (see src/lib/posterImages.ts) */
+  extraImages?: ExtraImages | null;
 }
 
-export async function exportPdfBlob(layout: Layout, album: AlbumData, design: Design, cover: Cover | null): Promise<Blob> {
-  const faces = facesOf(getFontPair(design.fontPairId));
-  const fontBytes = new Map(faces.map((f) => [f, fontRegistry.bytes.get(f)!] as const));
+export async function exportPdfBlob(
+  layout: Layout,
+  album: AlbumData,
+  design: Design,
+  cover: Cover | null,
+  extraImages?: ExtraImages | null,
+): Promise<Blob> {
+  const faces = new Set(requiredFaces(design));
+  for (const p of layout.items) if (p.type === 'text') faces.add(p.face);
+  const fontBytes = new Map([...faces].filter((f) => fontRegistry.bytes.has(f)).map((f) => [f, fontRegistry.bytes.get(f)!] as const));
   const img = cover ? await pdfReadyImage(cover) : null;
+  const generated = await buildPosterImages(layout, cover, extraImages);
+  const images = new Map<string, { bytes: Uint8Array; kind: 'jpg' | 'png' }>();
+  for (const [key, im] of generated) {
+    const e = await pdfEmbeddable(im);
+    if (e) images.set(key, e);
+  }
   const bytes = await renderPdf(
     layout,
     img && cover ? { ...img, width: cover.width, height: cover.height } : null,
-    { fontBytes, title: `${album.artist} — ${album.title}`, author: album.artist },
+    { fontBytes, images, title: `${album.artist} — ${album.title}`, author: album.artist },
   );
   return new Blob([bytes as BlobPart], { type: 'application/pdf' });
 }
 
-export function ExportPanel({ layout, album, design, cover }: Props) {
+export function ExportPanel({ layout, album, design, cover, extraImages }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error' | 'warn'; text: string } | null>(null);
   const size = resolveSize(design.sizeId, design.customWidthCm, design.customHeightCm);
@@ -41,7 +56,7 @@ export function ExportPanel({ layout, album, design, cover }: Props) {
     setBusy('pdf');
     setMsg(null);
     try {
-      const blob = await exportPdfBlob(layout, album, design, cover);
+      const blob = await exportPdfBlob(layout, album, design, cover, extraImages);
       downloadBlob(blob, pdfName);
       setMsg({
         kind: 'ok',
@@ -58,7 +73,8 @@ export function ExportPanel({ layout, album, design, cover }: Props) {
     setBusy(type);
     setMsg(null);
     try {
-      const r = await renderRaster(layout, cover ? new Blob([cover.bytes as BlobPart], { type: cover.mime }) : null, type);
+      const images = await buildPosterImages(layout, cover, extraImages);
+      const r = await renderRaster(layout, cover ? new Blob([cover.bytes as BlobPart], { type: cover.mime }) : null, type, images);
       const name = fileNameFor(album, design, type === 'image/png' ? 'png' : 'jpg');
       downloadBlob(r.blob, name);
       setMsg({

@@ -12,6 +12,15 @@ export interface BackupFile {
   projects: Project[];
   styles?: unknown[];
   covers: Record<string, { mime: string; base64: string }>;
+  /** user-uploaded sticker images (always embedded: they exist nowhere else). Optional: older backups have none. */
+  stickers?: Record<string, { mime: string; base64: string; width: number; height: number }>;
+}
+
+export interface BackupSticker {
+  bytes: Uint8Array;
+  mime: string;
+  width: number;
+  height: number;
 }
 
 export interface BackupCover {
@@ -43,12 +52,22 @@ export function base64ToBytes(b64: string): Uint8Array {
  * Serialises saved posters. Cover bytes are embedded only when they cannot be fetched again:
  * uploaded covers, or projects without a ref.coverUrl. The rest are refetched on restore.
  */
-export function buildBackup(projects: Project[], covers: Map<string, BackupCover>, styles?: unknown[]): string {
+export function buildBackup(
+  projects: Project[],
+  covers: Map<string, BackupCover>,
+  styles?: unknown[],
+  stickers?: Map<string, BackupSticker>,
+): string {
   const embedded: BackupFile['covers'] = {};
   for (const p of projects) {
     const c = covers.get(p.id);
     if (!c) continue;
     if (c.uploaded || !p.ref?.coverUrl) embedded[p.id] = { mime: c.mime, base64: bytesToBase64(c.bytes) };
+  }
+  const embeddedStickers: NonNullable<BackupFile['stickers']> = {};
+  for (const p of projects) {
+    const st = stickers?.get(p.id);
+    if (st) embeddedStickers[p.id] = { mime: st.mime, base64: bytesToBase64(st.bytes), width: st.width, height: st.height };
   }
   const file: BackupFile = {
     app: BACKUP_APP,
@@ -57,6 +76,7 @@ export function buildBackup(projects: Project[], covers: Map<string, BackupCover
     projects,
     ...(styles ? { styles } : {}),
     covers: embedded,
+    ...(Object.keys(embeddedStickers).length ? { stickers: embeddedStickers } : {}),
   };
   return JSON.stringify(file);
 }
@@ -65,6 +85,7 @@ export function parseBackup(json: string): {
   projects: Project[];
   covers: Map<string, { bytes: Uint8Array; mime: string }>;
   styles: unknown[];
+  stickers: Map<string, BackupSticker>;
 } {
   let raw: unknown;
   try {
@@ -91,5 +112,21 @@ export function parseBackup(json: string): {
       // a damaged cover should not lose the whole backup
     }
   }
-  return { projects, covers, styles: Array.isArray(f.styles) ? f.styles : [] };
+  const stickers = new Map<string, BackupSticker>();
+  const rawStickers = f.stickers && typeof f.stickers === 'object' ? f.stickers : {};
+  const dim = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  for (const [id, st] of Object.entries(rawStickers)) {
+    if (!st || typeof st.base64 !== 'string') continue;
+    try {
+      stickers.set(id, {
+        bytes: base64ToBytes(st.base64),
+        mime: typeof st.mime === 'string' ? st.mime : 'image/png',
+        width: dim(st.width),
+        height: dim(st.height),
+      });
+    } catch {
+      // a damaged sticker should not lose the whole backup
+    }
+  }
+  return { projects, covers, styles: Array.isArray(f.styles) ? f.styles : [], stickers };
 }

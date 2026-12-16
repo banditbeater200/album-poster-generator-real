@@ -33,7 +33,8 @@ export function EditPanel({ album, design, onAlbum, onDesign, onUpload, spotifyS
   // Keep the textarea's own text while typing; sync when the album changes from outside
   const [trackText, setTrackText] = useState(() => tracksToText(album.tracks));
   useEffect(() => {
-    if (JSON.stringify(textToTracks(trackText)) !== JSON.stringify(album.tracks)) setTrackText(tracksToText(album.tracks));
+    const plain = album.tracks.map(({ title, durationMs }) => (durationMs ? { title, durationMs } : { title }));
+    if (JSON.stringify(textToTracks(trackText)) !== JSON.stringify(plain)) setTrackText(tracksToText(album.tracks));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [album.tracks]);
 
@@ -76,7 +77,12 @@ export function EditPanel({ album, design, onAlbum, onDesign, onUpload, spotifyS
           value={trackText}
           onChange={(e) => {
             setTrackText(e.target.value);
-            set({ tracks: textToTracks(e.target.value) });
+            // disc numbers aren't editable as text: keep each line's disc by position
+            set({
+              tracks: textToTracks(e.target.value).map((t, i) =>
+                album.tracks[i]?.disc ? { ...t, disc: album.tracks[i].disc } : t,
+              ),
+            });
           }}
         />
       </label>

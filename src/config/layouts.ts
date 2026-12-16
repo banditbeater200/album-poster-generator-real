@@ -11,6 +11,11 @@ export interface LayoutInfo {
 
 export const LAYOUTS: LayoutInfo[] = [
   { id: 'classic', label: 'Classic', description: 'Centred square cover, text block underneath.' },
+  {
+    id: 'spotify',
+    label: 'Spotify style',
+    description: 'Cover art with a matching background; tracklist left, title right, Spotify bars and colour blocks.',
+  },
   { id: 'edge', label: 'Edge', description: 'Cover runs edge to edge across the top, colour strip below it.' },
   { id: 'backdrop', label: 'Backdrop', description: 'Cover fills the whole poster; text sits on a solid band.' },
   { id: 'bigtype', label: 'Big type', description: 'Huge title at the top, smaller cover and colours below.' },

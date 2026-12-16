@@ -1,0 +1,105 @@
+/* Design → Spotify style box. Theme colours come from the variables in styles.css. */
+.sf-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--row-on);
+}
+.sf-box h3 {
+  margin-top: 0;
+}
+.sf-sub {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sf-box .seg {
+  margin-top: 0;
+}
+.sf-range {
+  margin-top: 12px;
+}
+.sf-seg-tight {
+  margin: -2px 0 6px;
+}
+.sf-hint {
+  margin: 0 0 10px;
+}
+.sf-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.sf-color-label {
+  flex: 0 0 92px;
+  font-size: 14px;
+}
+.sf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sf-auto {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.sf-auto.on {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.sf-chip,
+.sf-custom {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.sf-chip.on,
+.sf-custom.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent);
+}
+.sf-chip:focus-visible,
+.sf-auto:focus-visible,
+.sf-custom:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sf-custom {
+  position: relative;
+  overflow: hidden;
+  background: conic-gradient(#f44, #fd4, #4d4, #4dd, #44f, #d4d, #f44);
+}
+.sf-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 420px) {
+  .sf-color-label {
+    flex-basis: 100%;
+  }
+}
+.sf-hard {
+  flex-basis: 100%;
+  color: var(--warn);
+  font-size: 12px;
+}

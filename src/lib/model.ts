@@ -6,6 +6,8 @@ import { DEFAULT_TEMPLATE_ID } from '../config/templates';
 export interface Track {
   title: string;
   durationMs?: number;
+  /** disc / medium number (1-based) for multi-disc albums; absent on single discs and manual entries */
+  disc?: number;
 }
 
 /** Everything printed on the poster. Every field is editable by the user. */
@@ -35,6 +37,40 @@ export interface Design {
   cleanTitles: boolean;
   removeFeat: boolean;
   showDurations: boolean;
+
+  // Spotify style layout (layoutId 'spotify'), see src/lib/layouts/spotify.ts
+  /** what fills the page around/behind the cover */
+  sfBackground: 'blur' | 'full' | 'fade' | 'solid';
+  /** 0–70 %: darkens the background behind the text */
+  sfDarken: number;
+  /** 'auto' | 'p0'…'p4' (cover palette) | 'white' | 'black' | '#rrggbb' */
+  sfTitleColor: string;
+  sfDetailColor: string;
+  sfTrackColor: string;
+  sfBarsColor: string;
+  /** Spotify row: sound-wave bars, or the real scannable code when the album has a Spotify link */
+  sfSpotify: 'bars' | 'code';
+  sfShowTracks: boolean;
+  sfShowArtist: boolean;
+  sfShowDate: boolean;
+  sfShowRuntime: boolean;
+  sfShowSpotify: boolean;
+  sfShowSwatches: boolean;
+
+  // Overlays (every layout)
+  textureId: 'none' | 'paper' | 'grain' | 'grunge' | 'dust';
+  /** 0–100 */
+  textureStrength: number;
+  /** Parental Advisory badge (per album, not part of a style) */
+  advisory: boolean;
+  advisoryCorner: 'tl' | 'tr' | 'bl' | 'br';
+  /** sticker / logo image (per album) */
+  stickerOn: boolean;
+  /** centre, % of trim width / height */
+  stickerX: number;
+  stickerY: number;
+  /** % of trim width */
+  stickerSize: number;
 }
 
 /** Where an album came from (used to describe it and to refetch the cover). */
@@ -54,8 +90,29 @@ export const DEFAULT_DESIGN: Design = {
   bleedMm: DEFAULT_BLEED_MM,
   safeMm: DEFAULT_SAFE_MM,
   cleanTitles: true,
-  removeFeat: false,
+  removeFeat: true,
   showDurations: false,
+  sfBackground: 'blur',
+  sfDarken: 25,
+  sfTitleColor: 'auto',
+  sfDetailColor: 'auto',
+  sfTrackColor: 'auto',
+  sfBarsColor: 'auto',
+  sfSpotify: 'bars',
+  sfShowTracks: true,
+  sfShowArtist: true,
+  sfShowDate: true,
+  sfShowRuntime: true,
+  sfShowSpotify: true,
+  sfShowSwatches: true,
+  textureId: 'none',
+  textureStrength: 40,
+  advisory: false,
+  advisoryCorner: 'tr',
+  stickerOn: false,
+  stickerX: 15,
+  stickerY: 85,
+  stickerSize: 18,
 };
 
 export const EMPTY_ALBUM: AlbumData = {

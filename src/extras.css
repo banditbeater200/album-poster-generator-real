@@ -1,0 +1,227 @@
+/* Switch, Texture panel and Sticker panel. Theme colours come from the variables in styles.css. */
+
+.extras {
+  margin-bottom: 18px;
+}
+
+/* ---- Switch ------------------------------------------------------------------------------ */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.switch-row.on {
+  background: var(--row-on);
+}
+.switch-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.switch-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+.switch-text small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.switch-track {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--dot);
+  transition: background 0.15s;
+}
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px var(--shadow);
+  transition: transform 0.15s;
+}
+.switch-row.on .switch-track {
+  background: var(--ok);
+}
+.switch-row.on .switch-thumb {
+  transform: translateX(18px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-thumb {
+    transition: none;
+  }
+}
+
+/* ---- Sliders ------------------------------------------------------------------------------ */
+.extras-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.extras-range > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+}
+.extras-range output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.extras-range input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+
+/* ---- Texture tiles ----------------------------------------------------------------------- */
+.tex-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tex-tile {
+  min-height: 0;
+}
+/* Swatch backgrounds stand in for artwork, so they are fixed colours in both themes */
+.tex-swatch {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  isolation: isolate;
+  background: #808080;
+}
+.tex-swatch.blend-multiply {
+  background: #e2ddd4;
+}
+.tex-swatch.blend-screen {
+  background: #3a1416;
+}
+/* Each preview gets its own photo-like base so the four textures read differently at a glance:
+   light art under multiply, mid tones under overlay, dark art under screen */
+.tex-swatch.tex-paper {
+  background: linear-gradient(135deg, #f1ece2 0%, #d9d1c2 55%, #bfb6a5 100%);
+}
+.tex-swatch.tex-grain {
+  background: linear-gradient(160deg, #b7c0c9 0%, #6f7a86 50%, #3d4650 100%);
+}
+.tex-swatch.tex-grunge {
+  background: radial-gradient(circle at 35% 30%, #3b4655 0%, #1b2129 55%, #0b0e12 100%);
+}
+.tex-swatch.tex-dust {
+  background: radial-gradient(circle at 65% 70%, #4a3526 0%, #24180f 55%, #0d0906 100%);
+}
+.tex-img {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  background-size: 400px;
+}
+.tex-grain .tex-img {
+  background-size: 1024px;
+}
+/* grunge zoomed out to show cracks and blotches, dust larger so single specks and hairs show */
+.tex-grunge .tex-img {
+  background-size: 180px;
+}
+.tex-dust .tex-img {
+  background-size: 320px;
+}
+/* breathing room between the Parental Advisory corner chips and the Texture heading */
+.extras > * + section.extras {
+  margin-top: 12px;
+}
+.tex-desc {
+  margin: 0 0 12px;
+}
+@media (max-width: 420px) {
+  .tex-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---- Sticker ----------------------------------------------------------------------------- */
+.stk-upload {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.stk-upload-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.stk-upload-text button {
+  align-self: flex-start;
+}
+.stk-thumb {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  /* checkerboard so transparency is visible */
+  background-color: var(--card);
+  background-image:
+    linear-gradient(45deg, var(--dot) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--dot) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--dot) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--dot) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+.stk-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.stk-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.stk-presets button {
+  font-size: 13px;
+  padding: 8px 6px;
+}
+.stk-presets button.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.stk-remove {
+  width: 100%;
+}

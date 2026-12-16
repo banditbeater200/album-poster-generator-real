@@ -21,7 +21,10 @@ import { fontRegistry, loadFaces } from './lib/fonts';
 import { findMissingGlyphs } from './lib/glyphs';
 import { enrichLabel, loadAlbum, loadCover } from './lib/loadAlbum';
 import { type AlbumData, type AlbumRef, DEFAULT_DESIGN, type Design, EMPTY_ALBUM } from './lib/model';
-import { buildLayout, fileNameFor } from './lib/poster';
+import { buildLayout, fileNameFor, requiredFaces } from './lib/poster';
+import { buildPosterImages, type ExtraImages, imageSignature, type PosterImages, stickerAspectOf } from './lib/posterImages';
+import { bgSampleFor } from './lib/spotifyBackground';
+import type { BgSample } from './lib/layout';
 import { coverForProject, thumbFromCover } from './lib/projectCover';
 import { pdfForProject } from './lib/projectPdf';
 import { newId, normalizeProject, projectName, PROJECTS_KEY, type Project, readProjects, upsertProject, writeProjects } from './lib/projects';
@@ -29,6 +32,8 @@ import type { SearchResult } from './lib/sources/types';
 import { fetchSpotifyCode, parseSpotifyAlbumId, type SpotifyCode } from './lib/spotify';
 import { applyStyle, readStyles, STYLES_KEY, type StylePreset, styleFrom, writeStyles } from './lib/styles';
 import { zipSequential } from './lib/zip';
+import { deleteSticker, getSticker, prepareSticker, putSticker, type StoredSticker } from './lib/stickerStore';
+import { textureImage } from './lib/textures';
 import './wall.css';
 
 type Tab = 'edit' | 'design' | 'export' | 'sources';
@@ -45,6 +50,28 @@ const DEMO_ALBUM: AlbumData = {
     (title) => ({ title }),
   ),
 };
+
+/** Spotify style text colours back on 'auto' (taken from the new cover) */
+const AUTO_SF_COLORS = { sfTitleColor: 'auto', sfDetailColor: 'auto', sfTrackColor: 'auto', sfBarsColor: 'auto' } as const;
+
+/** A stored sticker plus an object URL for the preview (revoked when replaced) */
+function stickerWithUrl(s: StoredSticker): NonNullable<ExtraImages['sticker']> {
+  return { ...s, url: URL.createObjectURL(new Blob([s.bytes as BlobPart], { type: s.mime })) };
+}
+
+/** A saved poster's texture tile and sticker, for exports made without opening it */
+async function extrasForProject(p: Project): Promise<ExtraImages | null> {
+  const tid = p.design.textureId;
+  const texture =
+    tid && tid !== 'none'
+      ? await textureImage(tid).then(
+          (t) => ({ bytes: t.bytes, mime: t.mime, url: t.url, tilePx: t.tilePx }),
+          () => null,
+        )
+      : null;
+  const sticker = p.design.stickerOn ? await getSticker(p.id) : null;
+  return texture || sticker ? { texture, sticker } : null;
+}
 
 /** Saved posters, with a one-time move of the chunk-1 single autosave into the list. */
 function initialProjects(): Project[] {
@@ -88,6 +115,20 @@ export default function App() {
   const [notice, setNotice] = useState<{ kind: 'notice' | 'error' | 'warn'; text: string } | null>(null);
   const [zipBusy, setZipBusy] = useState<string | null>(null);
   const [wallCovers, setWallCovers] = useState<Record<string, Cover | null>>({});
+  /** Spotify style posters on the Wall: their cover colours and generated background images */
+  const [wallSf, setWallSf] = useState<Record<string, { sample: BgSample | null; images: PosterImages }>>({});
+  /** colours sampled from the cover for the Spotify style layout (null for other layouts) */
+  const [bgSample, setBgSample] = useState<BgSample | null>(null);
+  /** generated images the open poster draws (Spotify background, texture, sticker) */
+  const [posterImages, setPosterImages] = useState<PosterImages | null>(null);
+  /** Texture tile for the open poster's design.textureId (null when off) */
+  const [texture, setTexture] = useState<ExtraImages['texture']>(null);
+  /** The open poster's sticker image (from IndexedDB), with an object URL for the preview */
+  const [sticker, setSticker] = useState<ExtraImages['sticker']>(null);
+  const [stickerError, setStickerError] = useState<string | null>(null);
+  /** bumped whenever the open poster's sticker is replaced; late loads with an old number are dropped */
+  const stickerGen = useRef(0);
+  const extraImages = useMemo<ExtraImages | null>(() => (texture || sticker ? { texture, sticker } : null), [texture, sticker]);
   const loadCtrl = useRef<AbortController | null>(null);
   const zipCtrl = useRef<AbortController | null>(null);
   const addQueue = useRef<Promise<void>>(Promise.resolve());
@@ -102,15 +143,17 @@ export default function App() {
 
   // Fonts: load the selected pair (needed for measuring), then the rest in the background
   const pair = getFontPair(design.fontPairId);
+  const faces = requiredFaces(design);
+  const facesKey = faces.join(',');
   useEffect(() => {
     let alive = true;
-    loadFaces(fontRegistry, facesOf(pair))
+    loadFaces(fontRegistry, facesKey.split(','))
       .then(() => alive && setFontsReady((n) => n + 1))
       .catch((e) => alive && setFontError(String(e.message ?? e)));
     return () => {
       alive = false;
     };
-  }, [pair]);
+  }, [facesKey]);
   useEffect(() => {
     const t = setTimeout(() => {
       loadFaces(fontRegistry, ALL_FACES).then(() => setFontsReady((n) => n + 1), () => undefined);
@@ -132,6 +175,37 @@ export default function App() {
 
   // Free the previous cover image's memory whenever it is replaced
   useEffect(() => () => void (cover && URL.revokeObjectURL(cover.url)), [cover]);
+
+  // Texture tile (generated once per texture, then cached by textures.ts)
+  const textureId = design.textureId;
+  useEffect(() => {
+    let alive = true;
+    if (!textureId || textureId === 'none') {
+      setTexture(null);
+      return;
+    }
+    textureImage(textureId).then(
+      (t) => alive && setTexture({ bytes: t.bytes, mime: t.mime, url: t.url, tilePx: t.tilePx }),
+      () => alive && setTexture(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [textureId]);
+
+  // The open poster's sticker: load it whenever another poster is opened
+  useEffect(() => {
+    const gen = ++stickerGen.current;
+    setSticker(null);
+    setStickerError(null);
+    if (!currentId) return;
+    getSticker(currentId).then((s) => {
+      if (s && stickerGen.current === gen && currentIdRef.current === currentId) setSticker(stickerWithUrl(s));
+    });
+  }, [currentId]);
+
+  // Free the previous sticker image's memory whenever it is replaced
+  useEffect(() => () => void (sticker?.url && URL.revokeObjectURL(sticker.url)), [sticker]);
 
   // Another tab of this site changed the saved posters or styles: take them over
   useEffect(() => {
@@ -194,12 +268,43 @@ export default function App() {
     };
   }, [album.spotifyUrl]);
 
+  // Spotify style: sample the cover's colours for this page shape
+  const sampleKey = design.layoutId === 'spotify' ? `${design.sizeId}|${design.customWidthCm}|${design.customHeightCm}` : '';
+  useEffect(() => {
+    let alive = true;
+    if (!sampleKey || !cover) {
+      setBgSample(null);
+      return;
+    }
+    bgSampleFor(design, cover).then((s) => alive && setBgSample(s));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sampleKey, cover]);
+
+  const stickerAspect = stickerAspectOf(extraImages);
   const layout = useMemo(() => {
-    if (!facesOf(pair).every((f) => fontRegistry.has(f))) return null;
-    return buildLayout(fontRegistry, album, design, cover?.palette, spotify);
+    if (!facesKey.split(',').every((f) => fontRegistry.has(f))) return null;
+    return buildLayout(fontRegistry, album, design, cover?.palette, spotify, { bgSample, stickerAspect });
     // fontsReady re-runs this once the fonts have arrived
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [album, design, cover, spotify, pair, fontsReady]);
+  }, [album, design, cover, spotify, facesKey, fontsReady, bgSample, stickerAspect]);
+
+  // Generated images (blurred background, fades, texture, sticker) for the preview
+  const imgSig = layout ? imageSignature(layout) : '';
+  useEffect(() => {
+    let alive = true;
+    if (!layout || !imgSig) {
+      setPosterImages(null);
+      return;
+    }
+    buildPosterImages(layout, cover, extraImages).then((m) => alive && setPosterImages(m));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imgSig, cover, extraImages]);
 
   const missingGlyphs = useMemo(() => (layout ? findMissingGlyphs(layout, fontRegistry) : []), [layout]);
 
@@ -235,6 +340,8 @@ export default function App() {
       const gen = ++coverGen.current;
       setCurrentId(id);
       setAlbum(loaded.data);
+      // a new album gets its own cover colours: palette-position picks from the last cover don't carry over
+      setDesign((d) => ({ ...d, ...AUTO_SF_COLORS }));
       setRef(loaded.ref);
       setCover(null);
       if (loaded.notice) setNotice({ kind: 'notice', text: loaded.notice });
@@ -312,6 +419,44 @@ export default function App() {
     }
   }
 
+  /** Design tab: the user's sticker / logo image for the open poster */
+  async function uploadSticker(f: File) {
+    setStickerError(null);
+    let id = currentIdRef.current;
+    if (!id) {
+      id = newId();
+      currentIdRef.current = id;
+      setCurrentId(id);
+      if (album === DEMO_ALBUM) setAlbum({ ...EMPTY_ALBUM, title: 'Untitled' });
+    }
+    try {
+      const s = await prepareSticker(f);
+      if (currentIdRef.current !== id) return;
+      let saveError: string | null = null;
+      try {
+        await putSticker(id, s);
+      } catch (e) {
+        saveError = (e as Error).message;
+      }
+      if (currentIdRef.current !== id) return;
+      stickerGen.current++;
+      setSticker(stickerWithUrl(s));
+      setDesign((d) => ({ ...d, stickerOn: true }));
+      setStickerError(saveError);
+    } catch (e) {
+      setStickerError((e as Error).message);
+    }
+  }
+
+  function removeSticker() {
+    const id = currentIdRef.current;
+    stickerGen.current++;
+    setSticker(null);
+    setStickerError(null);
+    setDesign((d) => ({ ...d, stickerOn: false }));
+    if (id) void deleteSticker(id);
+  }
+
   /** Edit tab changes. Typing into an empty poster makes it a saved poster too. */
   function editAlbum(a: AlbumData) {
     if (!currentIdRef.current) {
@@ -343,6 +488,7 @@ export default function App() {
 
   function newPoster() {
     loadCtrl.current?.abort();
+    setDesign((d) => ({ ...d, ...AUTO_SF_COLORS }));
     coverGen.current++;
     setCurrentId(null);
     setAlbum(DEMO_ALBUM);
@@ -358,6 +504,7 @@ export default function App() {
     ids.forEach((id) => {
       deletedIds.current.add(id);
       void deleteCover(id);
+      void deleteSticker(id);
     });
     setStatus((st) => Object.fromEntries(Object.entries(st).filter(([k]) => !ids.includes(k))));
     if (currentId && ids.includes(currentId)) newPoster();
@@ -429,7 +576,7 @@ export default function App() {
         list.map((p) => ({
           name: fileNameFor(p.album, p.design, 'pdf'),
           make: async () => {
-            const r = await pdfForProject(p, c.signal);
+            const r = await pdfForProject(p, c.signal, await extrasForProject(p));
             if (!r.hasCover) noCover.push(projectName(p));
             return r.blob;
           },
@@ -458,7 +605,12 @@ export default function App() {
       const c = await getCover(p.id);
       if (c) covers.set(p.id, c);
     }
-    const json = buildBackup(projects, covers, styles);
+    const stickers = new Map<string, StoredSticker>();
+    for (const p of projects) {
+      const s = await getSticker(p.id);
+      if (s) stickers.set(p.id, s);
+    }
+    const json = buildBackup(projects, covers, styles, stickers);
     downloadBlob(new Blob([json], { type: 'application/json' }), `Album posters backup ${new Date().toISOString().slice(0, 10)}.json`);
   }
 
@@ -466,6 +618,15 @@ export default function App() {
     try {
       const b = parseBackup(await f.text());
       for (const [id, c] of b.covers) await putCover(id, { ...c, uploaded: true });
+      let stickerFailed = false;
+      for (const [id, s] of b.stickers) {
+        await putSticker(id, s).catch(() => (stickerFailed = true));
+        if (id === currentIdRef.current) {
+          stickerGen.current++;
+          setSticker(stickerWithUrl(s));
+        }
+      }
+      if (stickerFailed) setNotice({ kind: 'warn', text: 'Some stickers couldn’t be saved on this device (storage full or private mode).' });
       setProjects((list) => b.projects.reduce(upsertProject, list));
       const imported = b.styles.filter(
         (s): s is StylePreset => !!s && typeof (s as StylePreset).id === 'string' && typeof (s as StylePreset).name === 'string',
@@ -489,6 +650,13 @@ export default function App() {
         const c = await coverForProject(p);
         if (alive) setWallCovers((w) => ({ ...w, [p.id]: c }));
         else if (c) URL.revokeObjectURL(c.url);
+        if (alive && c && p.design.layoutId === 'spotify') {
+          const sample = await bgSampleFor(p.design, c);
+          await loadFaces(fontRegistry, requiredFaces(p.design)).catch(() => undefined);
+          const l = buildLayout(fontRegistry, p.album, p.design, c.palette, null, { bgSample: sample });
+          const images = await buildPosterImages(l, c, null);
+          if (alive) setWallSf((w) => ({ ...w, [p.id]: { sample, images } }));
+        }
       }
     })();
     return () => {
@@ -505,19 +673,20 @@ export default function App() {
       Object.values(w).forEach((c) => c && URL.revokeObjectURL(c.url));
       return {};
     });
+    setWallSf({});
   }, [view]);
 
   function renderWallPoster(p: Project, boxW: number, boxH: number) {
-    const pp = getFontPair(p.design.fontPairId);
-    if (!facesOf(pp).every((f) => fontRegistry.has(f))) return null;
+    if (!requiredFaces(p.design).every((f) => fontRegistry.has(f))) return null;
     const c = wallCovers[p.id] ?? null;
-    const l = buildLayout(fontRegistry, p.album, p.design, c?.palette, null);
+    const sf = wallSf[p.id];
+    const l = buildLayout(fontRegistry, p.album, p.design, c?.palette, null, { bgSample: sf?.sample ?? null });
     // PosterSvg draws the page with bleed; scale so the trim area fills the box and crop the bleed
     const s = boxW / l.trim.w;
     return (
       <div style={{ width: boxW, height: boxH, overflow: 'hidden', position: 'relative' }}>
         <div style={{ position: 'absolute', left: -l.bleed * s, top: -l.bleed * s, width: l.pageW * s, height: l.pageH * s }}>
-          <PosterSvg layout={l} coverUrl={c?.url} showGuides={false} className="wall-svg" />
+          <PosterSvg layout={l} coverUrl={c?.url} showGuides={false} className="wall-svg" images={sf?.images} />
         </div>
       </div>
     );
@@ -591,7 +760,7 @@ export default function App() {
               {fontError && <p className="error">Fonts failed to load: {fontError}. Reload the page.</p>}
               <div className="preview-wrap">
                 {layout ? (
-                  <PosterSvg className="poster" layout={layout} coverUrl={cover?.url} showGuides={showGuides} />
+                  <PosterSvg className="poster" layout={layout} coverUrl={cover?.url} showGuides={showGuides} images={posterImages} maxVh={78} />
                 ) : (
                   <div className="poster placeholder">Loading fonts…</div>
                 )}
@@ -648,6 +817,10 @@ export default function App() {
                     layout={layout}
                     showGuides={showGuides}
                     onGuides={setShowGuides}
+                    stickerUrl={sticker?.url ?? null}
+                    stickerError={stickerError}
+                    onStickerUpload={(f) => void uploadSticker(f)}
+                    onStickerRemove={removeSticker}
                   />
                   <StylePanel
                     styles={styles}
@@ -665,7 +838,7 @@ export default function App() {
                 (isDemo ? (
                   <p className="muted">Search for an album first.</p>
                 ) : (
-                  <ExportPanel layout={layout} album={album} design={design} cover={cover} />
+                  <ExportPanel layout={layout} album={album} design={design} cover={cover} extraImages={extraImages} />
                 ))}
               {tab === 'sources' && <SourcesPanel />}
             </section>
