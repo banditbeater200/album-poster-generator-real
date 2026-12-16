@@ -43,6 +43,55 @@ export const FONT_PAIRS: FontPair[] = [
     body: 'WorkSans-400',
     bodyBold: 'WorkSans-600',
   },
+  {
+    id: 'crimson',
+    label: 'Crimson Text — classic serif',
+    title: 'CrimsonText-700',
+    body: 'CrimsonText-400',
+    bodyBold: 'CrimsonText-600',
+  },
+  {
+    id: 'dmserif',
+    label: 'DM Serif + Work Sans — elegant',
+    title: 'DMSerifDisplay-400',
+    body: 'WorkSans-400',
+    bodyBold: 'WorkSans-600',
+  },
+  {
+    id: 'abril',
+    label: 'Abril Fatface + Source Sans — high-contrast',
+    title: 'AbrilFatface-400',
+    body: 'SourceSans3-400',
+    bodyBold: 'SourceSans3-600',
+  },
+  {
+    id: 'anton',
+    label: 'Anton + Inter — condensed poster',
+    title: 'Anton-400',
+    body: 'Inter-400',
+    bodyBold: 'Inter-600',
+  },
+  {
+    id: 'krona',
+    label: 'Krona One + Montserrat — wide modern',
+    title: 'KronaOne-400',
+    body: 'Montserrat-400',
+    bodyBold: 'Montserrat-600',
+  },
+  {
+    id: 'courier',
+    label: 'Courier Prime — typewriter',
+    title: 'CourierPrime-700',
+    body: 'CourierPrime-400',
+    bodyBold: 'CourierPrime-700',
+  },
+  {
+    id: 'sniglet',
+    label: 'Sniglet — rounded & friendly',
+    title: 'Sniglet-800',
+    body: 'Sniglet-400',
+    bodyBold: 'Sniglet-800',
+  },
 ];
 
 export const DEFAULT_FONT_PAIR_ID = 'inter';

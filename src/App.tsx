@@ -13,7 +13,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { WallView } from './components/WallView';
 import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
 import { buildBackup, parseBackup } from './lib/backup';
-import { type Cover, coverFromFile } from './lib/cover';
+import { type Cover, coverFromBytes, coverFromFile } from './lib/cover';
+import { UpscalePanel } from './components/UpscalePanel';
 import { deleteCover, getCover, putCover } from './lib/coverStore';
 import { downloadBlob } from './lib/download';
 import { fontRegistry, loadFaces } from './lib/fonts';
@@ -266,6 +267,26 @@ export default function App() {
     } catch (e) {
       if (!c.signal.aborted) setNotice({ kind: 'error', text: `Could not load the album: ${(e as Error).message}` });
       setBusy(null);
+    }
+  }
+
+  /** AI upscale finished: swap in the sharper cover (same colours) and store it for exports */
+  async function upscaled(r: { bytes: Uint8Array; mime: string }) {
+    const id = currentId;
+    const before = cover;
+    if (!id || !before) return;
+    const gen = ++coverGen.current;
+    try {
+      const cv = await coverFromBytes(r.bytes, r.mime, before.origin);
+      if (coverGen.current !== gen || currentIdRef.current !== id) {
+        URL.revokeObjectURL(cv.url);
+        return;
+      }
+      const sharp = { ...cv, palette: before.palette };
+      setCover(sharp);
+      await saveCover(id, sharp, true);
+    } catch (e) {
+      setNotice({ kind: 'error', text: (e as Error).message });
     }
   }
 
@@ -617,6 +638,9 @@ export default function App() {
               )}
               {tab === 'design' && layout && (
                 <>
+                  {!isDemo && (
+                    <UpscalePanel cover={cover} printedCoverMm={layout.cover.w} onUpscaled={(r) => void upscaled(r)} />
+                  )}
                   <DesignPanel
                     design={design}
                     onDesign={patchDesign}

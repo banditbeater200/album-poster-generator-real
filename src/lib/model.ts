@@ -1,4 +1,5 @@
 import { DEFAULT_FONT_PAIR_ID } from '../config/fonts';
+import { DEFAULT_LAYOUT_ID } from '../config/layouts';
 import { DEFAULT_BLEED_MM, DEFAULT_SAFE_MM, DEFAULT_SIZE_ID } from '../config/sizes';
 import { DEFAULT_TEMPLATE_ID } from '../config/templates';
 
@@ -22,6 +23,8 @@ export interface AlbumData {
 }
 
 export interface Design {
+  /** poster arrangement, see src/config/layouts.ts */
+  layoutId: string;
   templateId: string;
   fontPairId: string;
   sizeId: string;
@@ -42,6 +45,7 @@ export interface AlbumRef {
 }
 
 export const DEFAULT_DESIGN: Design = {
+  layoutId: DEFAULT_LAYOUT_ID,
   templateId: DEFAULT_TEMPLATE_ID,
   fontPairId: DEFAULT_FONT_PAIR_ID,
   sizeId: DEFAULT_SIZE_ID,

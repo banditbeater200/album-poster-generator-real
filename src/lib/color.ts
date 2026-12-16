@@ -81,3 +81,44 @@ export function muted(hex: string): string {
   const l2 = Math.min(0.82, Math.max(0.16, l));
   return rgbToHex(hslToRgb([h, s2, l2]));
 }
+
+/** Relative luminance of a hex colour. */
+export function hexLuminance(hex: string): number {
+  return luminance(hexToRgb(hex));
+}
+
+/** Build a colour from hue (0–1), saturation (0–1) and lightness (0–1). */
+export function hsl(h: number, s: number, l: number): string {
+  return rgbToHex(hslToRgb([h, s, l]));
+}
+
+/**
+ * Return `fg` unchanged if it already reaches `min` contrast against `bg`, otherwise the
+ * smallest step towards pure black or white (whichever contrasts more) that does.
+ * Pure black or white always gives ≥ 4.58 against any background, so min ≤ 4.5 is always met.
+ */
+export function ensureContrast(fg: string, bg: string, min = 4.5): string {
+  if (contrastRatio(fg, bg) >= min) return fg;
+  const target = bestTextColor(bg, '#FFFFFF', '#000000');
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const t = (lo + hi) / 2;
+    if (contrastRatio(mix(fg, target, t), bg) >= min) hi = t;
+    else lo = t;
+  }
+  const out = mix(fg, target, hi);
+  return contrastRatio(out, bg) >= min ? out : target;
+}
+
+/**
+ * A secondary text colour: `text` blended `t` of the way towards `bg`, pulled back towards
+ * `text` just enough to keep `min` contrast against `bg`.
+ */
+export function mutedText(text: string, bg: string, t = 0.42, min = 3): string {
+  for (let k = t; k > 0; k -= 0.01) {
+    const c = mix(text, bg, k);
+    if (contrastRatio(c, bg) >= min) return c;
+  }
+  return text;
+}

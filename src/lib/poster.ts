@@ -2,7 +2,8 @@ import { getFontPair } from '../config/fonts';
 import { resolveSize } from '../config/sizes';
 import { getTemplate } from '../config/templates';
 import type { Metrics } from './fonts';
-import { type Layout, layoutPoster } from './layout';
+import type { Layout } from './layout';
+import { layoutWith } from './layouts';
 import type { AlbumData, Design } from './model';
 import type { SpotifyCode } from './spotify';
 import { applyTitleOptions, exportFileName, formatDuration, formatRuntime } from './text';
@@ -25,7 +26,8 @@ export function buildLayout(
   const size = resolveSize(design.sizeId, design.customWidthCm, design.customHeightCm);
   const pal = palette && palette.length ? palette : NEUTRAL_PALETTE;
   const opts = { clean: design.cleanTitles, noFeat: design.removeFeat };
-  return layoutPoster(m, {
+  return layoutWith(m, {
+    layoutId: design.layoutId,
     widthMm: size.widthMm,
     heightMm: size.heightMm,
     bleedMm: Math.max(0, design.bleedMm),

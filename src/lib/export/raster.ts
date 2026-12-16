@@ -52,7 +52,22 @@ async function draw(layout: Layout, cover: ImageBitmap | null, dpi: number, type
     switch (p.type) {
       case 'rect':
         ctx.fillStyle = p.fill;
+        ctx.globalAlpha = p.opacity ?? 1;
         ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.globalAlpha = 1;
+        break;
+      case 'circle':
+        ctx.beginPath();
+        ctx.arc(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2);
+        if (p.fill) {
+          ctx.fillStyle = p.fill;
+          ctx.fill();
+        }
+        if (p.stroke && p.width) {
+          ctx.strokeStyle = p.stroke;
+          ctx.lineWidth = p.width;
+          ctx.stroke();
+        }
         break;
       case 'line':
         ctx.strokeStyle = p.stroke;
@@ -70,8 +85,11 @@ async function draw(layout: Layout, cover: ImageBitmap | null, dpi: number, type
         break;
       case 'cover':
         if (cover) {
-          const side = Math.min(cover.width, cover.height);
-          ctx.drawImage(cover, (cover.width - side) / 2, (cover.height - side) / 2, side, side, p.x, p.y, p.w, p.h);
+          // centre-crop the image to the rect's aspect ratio (a square rect → centred square)
+          const scale = Math.min(cover.width / p.w, cover.height / p.h);
+          const sw = p.w * scale;
+          const sh = p.h * scale;
+          ctx.drawImage(cover, (cover.width - sw) / 2, (cover.height - sh) / 2, sw, sh, p.x, p.y, p.w, p.h);
         } else {
           ctx.fillStyle = p.fill;
           ctx.fillRect(p.x, p.y, p.w, p.h);
