@@ -3,6 +3,7 @@ import { getFontPair } from '../config/fonts';
 import { resolveSize } from '../config/sizes';
 import { getTemplate } from '../config/templates';
 import type { StylePreset } from '../lib/styles';
+import { StyleOptions } from './StyleOptions';
 
 interface Props {
   styles: StylePreset[];
@@ -17,13 +18,23 @@ export function describeStyle(s: StylePreset): string {
   }`;
 }
 
-/** Save the current template + font + size + margins as a named style, and re-apply saved ones. */
+/** Use a ready-made or saved style on the open poster, save the current look, and delete saved ones. */
 export function StylePanel({ styles, onSave, onApply, onDelete }: Props) {
   const [name, setName] = useState('');
+  const [pick, setPick] = useState('');
   return (
     <div className="panel style-panel">
-      <h3>Series style</h3>
-      <p className="muted small">Save this look to give a whole wall of posters the same style.</p>
+      <h3>Styles</h3>
+      <p className="muted small">Pick a ready-made look, or save this one to give a whole wall of posters the same style.</p>
+      <div className="apply-row">
+        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Style to use">
+          <option value="">Choose a style…</option>
+          <StyleOptions styles={styles} />
+        </select>
+        <button type="button" disabled={!pick} onClick={() => onApply(pick)}>
+          Use
+        </button>
+      </div>
       <form
         className="search-row"
         onSubmit={(e) => {
@@ -34,7 +45,7 @@ export function StylePanel({ styles, onSave, onApply, onDelete }: Props) {
           }
         }}
       >
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Living room" aria-label="Style name" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Save this look as… e.g. Living room" aria-label="Style name" />
         <button type="submit" disabled={!name.trim()}>
           Save
         </button>

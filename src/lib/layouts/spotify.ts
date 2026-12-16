@@ -474,11 +474,16 @@ interface RightPlan {
   g2: number;
   g3: number;
   h: number;
+  /** artist + title face */
+  face: string;
+  /** width of the column (for left alignment) */
+  rw: number;
+  align: 'right' | 'left';
 }
 
 /** Sizes of the right column (all in % of the reference width P, scaled by k), bottom-up. */
 function planRight(m: Metrics, input: LayoutInput, sf: SpotifyStyleInput, P: number, k: number, rw: number): RightPlan {
-  const face = input.fonts.bodyBold;
+  const face = sf.titleFace || input.fonts.bodyBold;
   const dface = input.fonts.body;
   const pal = input.palette.slice(0, 5);
   const sw = sf.showSwatches && pal.length ? Math.min(rw, 0.43 * P * k) : 0;
@@ -490,12 +495,14 @@ function planRight(m: Metrics, input: LayoutInput, sf: SpotifyStyleInput, P: num
     sf.showDate && sf.date.trim() ? { text: sf.date.trim(), role: 'sf-date' } : null,
     sf.showRuntime && sf.runtime.trim() ? { text: sf.runtime.trim(), role: 'sf-runtime' } : null,
   ].filter((d): d is { text: string; role: string } => !!d);
-  const D = 0.019 * P * k;
-  const artist = sf.showArtist ? input.artist : '';
-  let S = 0.05 * P * k;
-  let head = headLines(m, face, artist, input.title, rw, S);
+  const D = 0.019 * P * k * (sf.detailScale ?? 1);
+  const up = (t: string) => (sf.upperTitle ? t.toUpperCase() : t);
+  const artist = sf.showArtist ? up(input.artist) : '';
+  const title = up(input.title);
+  let S = 0.05 * P * k * (sf.titleScale ?? 1);
+  let head = headLines(m, face, artist, title, rw, S);
   for (let s = S; s >= S * 0.6 && !head.fits; s *= 0.96) {
-    head = headLines(m, face, artist, input.title, rw, s);
+    head = headLines(m, face, artist, title, rw, s);
     S = s;
   }
   const capB = m.capHeight(face);
@@ -506,36 +513,40 @@ function planRight(m: Metrics, input: LayoutInput, sf: SpotifyStyleInput, P: num
   const parts = [headH + g1 + detH, hs, sh].filter((x) => x > 0);
   const g2 = 0.034 * P * k;
   const h = parts.reduce((a, b) => a + b, 0) + g2 * Math.max(0, parts.length - 1);
-  return { S, lines: head.lines, D, details, sw, sh, hs, rowW, code, g1, g2, g3: g2, h };
+  return { S, lines: head.lines, D, details, sw, sh, hs, rowW, code, g1, g2, g3: g2, h, face, rw, align: sf.align === 'left' ? 'left' : 'right' };
 }
 
 function drawRight(m: Metrics, input: LayoutInput, plan: RightPlan, right: number, bottom: number, col: SfColors, swatches: string[]): Prim[] {
-  const face = input.fonts.bodyBold;
+  const face = plan.face;
   const dface = input.fonts.body;
   const items: Prim[] = [];
+  const left = plan.align === 'left';
+  const colL = right - plan.rw;
+  /** x of something w wide, on the column's right edge (or its left edge when left-aligned) */
+  const at = (w: number) => (left ? colL : right - w);
   const txt = (text: string, y: number, f: string, size: number, fill: string, role: string) => {
     const t = text;
     const w = m.width(t, f, size);
-    items.push({ type: 'text', x: right - w, y, text: t, face: f, size, fill, width: w, role });
+    items.push({ type: 'text', x: at(w), y, text: t, face: f, size, fill, width: w, role });
   };
   let y = bottom;
   if (plan.sh) {
     const n = swatches.length;
     const bw = plan.sw / n;
     swatches.forEach((c, i) =>
-      items.push({ type: 'rect', x: right - plan.sw + i * bw, y: bottom - plan.sh, w: bw + (i < n - 1 ? 0.01 : 0), h: plan.sh, fill: c, role: 'swatch' }),
+      items.push({ type: 'rect', x: at(plan.sw) + i * bw, y: bottom - plan.sh, w: bw + (i < n - 1 ? 0.01 : 0), h: plan.sh, fill: c, role: 'swatch' }),
     );
     y = bottom - plan.sh - plan.g2;
   }
   if (plan.hs) {
     const top = y - plan.hs;
     if (plan.code) {
-      items.push({ type: 'spotify', x: right - plan.rowW, y: top, w: plan.rowW, h: plan.hs, fill: col.bars, code: plan.code });
+      items.push({ type: 'spotify', x: at(plan.rowW), y: top, w: plan.rowW, h: plan.hs, fill: col.bars, code: plan.code });
     } else {
-      const x0 = right - plan.rowW;
+      const x0 = at(plan.rowW);
       items.push({ type: 'path', x: x0, y: top, w: plan.hs, h: plan.hs, d: logoPath(plan.hs), fill: col.bars, role: 'sf-logo' });
       const bx = x0 + plan.hs * 1.35;
-      const bw = right - bx;
+      const bw = x0 + plan.rowW - bx;
       if (bw > plan.hs) {
         items.push({ type: 'path', x: bx, y: top, w: bw, h: plan.hs, d: wavePath(`${input.artist}|${input.title}`, bw, plan.hs), fill: col.bars, role: 'sf-bars' });
       }
@@ -563,7 +574,12 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
   const P = Math.min(W, H / Math.SQRT2);
   const mg = Math.max(safe, Math.min(W, H) * 0.055);
   const page: Rect = { x: -b, y: -b, w: W + 2 * b, h: H + 2 * b };
-  const tracks = sf.showTracks ? input.tracks : [];
+  const tracks = sf.showTracks
+    ? sf.upperTracks
+      ? input.tracks.map((t) => ({ ...t, title: t.title.toUpperCase() }))
+      : input.tracks
+    : [];
+  const coverScale = Math.min(1, Math.max(0.5, sf.coverScale ?? 1));
   const n = tracks.length;
   const { behind, fill } = sfBackdrop(sf, input.palette, W, H);
   const col = sfColors(sf, input.palette, behind);
@@ -587,14 +603,15 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
       boxL = mg;
       boxW = W - 2 * mg;
     } else {
-      side = Math.max(Math.min(W, H) * 0.2, Math.min(H - 2 * mg, W * 0.45));
-      boxL = mg + side + gapCT;
+      const full = Math.max(Math.min(W, H) * 0.2, Math.min(H - 2 * mg, W * 0.45));
+      side = full * coverScale;
+      boxL = mg + full + gapCT;
       boxW = W - mg - boxL;
     }
     const gutter = 0.04 * P * k;
     const minRight = Math.min(boxW * 0.55, 0.43 * P * k);
     const textRoom = wide ? H - 2 * mg : Math.max(H - 2 * mg - 0.045 * P * k - side, 0.3 * W);
-    tp = planTracks(m, tracks, tface, trackSizeFraction(n) * P * k, Math.max(0, boxW - minRight - gutter), textRoom);
+    tp = planTracks(m, tracks, tface, trackSizeFraction(n) * P * k * (sf.trackScale ?? 1), Math.max(0, boxW - minRight - gutter), textRoom);
     const rw = tp.w ? boxW - tp.w - gutter : boxW;
     rp = planRight(m, input, sf, P, k, rw);
     const textH = Math.max(tp.h, rp.h);
@@ -602,7 +619,7 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
       if (textH <= H - 2 * mg + 1e-9 || k < 0.05) break;
     } else {
       // the cover→text gap may tighten from 6.4 % to 4.5 % before anything shrinks
-      const sideMax = W - 2 * mg;
+      const sideMax = (W - 2 * mg) * coverScale;
       gapCT = Math.min(0.064 * P * k, Math.max(0.045 * P * k, H - 2 * mg - sideMax - textH));
       side = Math.min(sideMax, H - 2 * mg - gapCT - textH);
       // keep the cover full width (edges on the text margins) by setting the text up to 12 % smaller
@@ -611,14 +628,28 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
         k *= 0.97 / 0.92;
         continue;
       }
-      if (side >= sideMax * 0.5) break;
+      if (side >= (W - 2 * mg) * 0.5 || side >= sideMax - 1e-9) break;
     }
   }
   side = Math.max(side, 1);
   const plan = rp!;
   const textH = Math.max(tp.h, plan.h);
-  const cover: Rect = wide ? { x: mg, y: (H - side) / 2, w: side, h: side } : { x: (W - side) / 2, y: mg, w: side, h: side };
   const textTop = bottom - textH;
+  const cover: Rect = coverRect();
+  /** the square cover; a smaller one sits where sfCoverPos says in the room above (or beside) the text */
+  function coverRect(): Rect {
+    const pos = sf.coverPos ?? 'auto';
+    if (wide) {
+      const fullW = boxL - gapCT - mg;
+      const x = mg + (fullW - side) / 2;
+      const y = pos === 'top' ? mg : pos === 'low' ? H - mg - side : (H - side) / 2;
+      return { x, y, w: side, h: side };
+    }
+    const room = textTop - gapCT - mg;
+    const free = Math.max(0, room - side);
+    const y = mg + (pos === 'middle' ? free / 2 : pos === 'low' ? free : 0);
+    return { x: (W - side) / 2, y, w: side, h: side };
+  }
 
   const items: Prim[] = [];
   let dpiCover: Rect = cover;
@@ -686,15 +717,19 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
       items.push({ type: 'cover', ...cover, fill: coverFill });
   }
 
-  const right = boxL + boxW;
-  items.push(...drawTracks(m, tracks, tface, tp, boxL, bottom, col.track));
+  const boxR = boxL + boxW;
+  // normally tracks on the left and the title column on the right; swapped, the other way round
+  const trackX = sf.swap && tp.w ? boxR - tp.w : boxL;
+  const right = sf.swap && tp.w ? boxL + plan.rw : boxR;
+  items.push(...drawTracks(m, tracks, tface, tp, trackX, bottom, col.track));
   items.push(...drawRight(m, input, plan, right, bottom, col, swatches));
-  const trackBox: Rect = n ? { x: boxL, y: bottom - tp.h, w: tp.w, h: tp.h } : zeroRect(boxL, bottom);
+  const trackBox: Rect = n ? { x: trackX, y: bottom - tp.h, w: tp.w, h: tp.h } : zeroRect(boxL, bottom);
+  const fw = Math.max(plan.sw, plan.rowW);
   return {
     items,
     cover: dpiCover,
     trackBox,
-    footerBox: { x: right - Math.max(plan.sw, plan.rowW), y: bottom - plan.h, w: Math.max(plan.sw, plan.rowW), h: plan.h },
+    footerBox: { x: plan.align === 'left' ? right - plan.rw : right - fw, y: bottom - plan.h, w: fw, h: plan.h },
     fit: { cols: tp.cols, size: tp.size, truncated: tp.truncated, forced: tp.forced },
     notes: col.fallback.length ? { sfFallback: col.fallback } : undefined,
   };

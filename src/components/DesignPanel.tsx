@@ -118,6 +118,38 @@ function ColorRow({ label, value, palette, onChange, hardToRead }: { label: stri
   );
 }
 
+const SF_COVER_POS = [
+  ['auto', 'Normal'],
+  ['top', 'Top'],
+  ['middle', 'Middle'],
+  ['low', 'Low'],
+] as const;
+
+/** Arrange + Text back to how they start */
+const SF_LAYOUT_RESET: Partial<Design> = {
+  sfTitleFont: 'same',
+  sfTitleSize: 100,
+  sfTrackSize: 100,
+  sfDetailSize: 100,
+  sfUpperTitle: false,
+  sfUpperTracks: false,
+  sfAlign: 'right',
+  sfCoverSize: 100,
+  sfCoverPos: 'auto',
+  sfSwap: false,
+};
+
+function SfRange({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="extras-range sf-range">
+      <span>
+        {label} <output>{value} %</output>
+      </span>
+      <input type="range" min={min} max={max} step={5} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
 export function DesignPanel({
   design,
   onDesign,
@@ -168,6 +200,55 @@ export function DesignPanel({
             </span>
             <input type="range" min={0} max={70} step={1} value={design.sfDarken} onChange={(e) => onDesign({ sfDarken: Number(e.target.value) })} />
           </label>
+
+          <span className="sf-sub">Arrange</span>
+          <SfRange label="Cover size" value={design.sfCoverSize} min={50} max={100} onChange={(v) => onDesign({ sfCoverSize: v })} />
+          {design.sfCoverSize < 100 && (
+            <div className="seg sf-seg-tight" role="group" aria-label="Cover position">
+              {SF_COVER_POS.map(([id, label]) => (
+                <button key={id} type="button" className={design.sfCoverPos === id ? 'on' : ''} aria-pressed={design.sfCoverPos === id} onClick={() => onDesign({ sfCoverPos: id })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {(design.sfBackground === 'full' || design.sfBackground === 'fade') && design.sfCoverSize < 100 && (
+            <p className="muted small sf-hint">Cover size works with Blurred cover and Solid colour. Full image and Fade always fill the top.</p>
+          )}
+          <Switch label="Tracklist on the right" checked={design.sfSwap} onChange={(v) => onDesign({ sfSwap: v })} />
+
+          <span className="sf-sub">Text</span>
+          <label className="field sf-field">
+            <span>Title & artist font</span>
+            <select value={design.sfTitleFont} onChange={(e) => onDesign({ sfTitleFont: e.target.value })}>
+              <option value="same">Same as Fonts below</option>
+              {FONT_PAIRS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label.split(' — ')[0].split(' + ')[0]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <SfRange label="Title & artist size" value={design.sfTitleSize} min={70} max={150} onChange={(v) => onDesign({ sfTitleSize: v })} />
+          <SfRange label="Tracklist size" value={design.sfTrackSize} min={70} max={130} onChange={(v) => onDesign({ sfTrackSize: v })} />
+          <SfRange label="Date & time size" value={design.sfDetailSize} min={70} max={150} onChange={(v) => onDesign({ sfDetailSize: v })} />
+          <Switch label="Title & artist in CAPITALS" checked={design.sfUpperTitle} onChange={(v) => onDesign({ sfUpperTitle: v })} />
+          <Switch label="Tracklist in CAPITALS" checked={design.sfUpperTracks} onChange={(v) => onDesign({ sfUpperTracks: v })} />
+          <div className="seg sf-seg-tight" role="group" aria-label="Title alignment">
+            {(
+              [
+                ['right', 'Align right'],
+                ['left', 'Align left'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" className={design.sfAlign === id ? 'on' : ''} aria-pressed={design.sfAlign === id} onClick={() => onDesign({ sfAlign: id })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="sf-reset" onClick={() => onDesign(SF_LAYOUT_RESET)}>
+            Reset arrange & text
+          </button>
 
           <span className="sf-sub">Show</span>
           <Switch label="Tracklist" checked={design.sfShowTracks} onChange={(v) => onDesign({ sfShowTracks: v })} />
