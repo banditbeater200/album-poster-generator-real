@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -27,11 +27,11 @@ const px = (p: Pixels, x: number, y: number) => Array.from(p.data.slice((y * p.w
 const copy = (p: Pixels): Pixels => ({ ...p, data: new Uint8ClampedArray(p.data) });
 
 describe('mockup list', () => {
-  it('has 15 rooms: 10 with one frame, 5 with several', () => {
-    expect(MOCKUPS).toHaveLength(15);
-    expect(MOCKUPS.filter((m) => m.frames.length === 1)).toHaveLength(10);
-    expect(MOCKUPS.filter((m) => m.frames.length > 1)).toHaveLength(5);
-    expect(new Set(MOCKUPS.map((m) => m.id)).size).toBe(15);
+  it('has 40 rooms: 34 with one frame, 6 with several', () => {
+    expect(MOCKUPS).toHaveLength(40);
+    expect(MOCKUPS.filter((m) => m.frames.length === 1)).toHaveLength(34);
+    expect(MOCKUPS.filter((m) => m.frames.length > 1)).toHaveLength(6);
+    expect(new Set(MOCKUPS.map((m) => m.id)).size).toBe(40);
   });
 
   it('every photo and thumbnail exists', () => {
@@ -39,6 +39,12 @@ describe('mockup list', () => {
       expect(existsSync(join(root, m.file)), m.file).toBe(true);
       expect(existsSync(join(root, 'thumbs', m.file)), `thumbs/${m.file}`).toBe(true);
     }
+  });
+
+  it('has no unused photos in the folder', () => {
+    const used = new Set(MOCKUPS.map((m) => m.file));
+    for (const dir of [root, join(root, 'thumbs')])
+      for (const f of readdirSync(dir).filter((n) => n.endsWith('.jpg'))) expect(used.has(f), f).toBe(true);
   });
 
   it('every frame is a sensible portrait shape inside the photo, corners clockwise', () => {

@@ -79,7 +79,8 @@ export function MockupView({ projects, currentId, makePoster }: MockupViewProps)
   const [ready, setReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const posters = useRef(new Map<string, Pixels>());
+  /** drawn posters: the picture and the longer side it was drawn at */
+  const posters = useRef(new Map<string, { px: Pixels; long: number }>());
   const gen = useRef(0);
 
   const mockup = MOCKUPS.find((m) => m.id === saved.id) ?? MOCKUPS[0];
@@ -119,15 +120,19 @@ export function MockupView({ projects, currentId, makePoster }: MockupViewProps)
         if (!p) continue;
         const q = toPixels(mockup.frames[i], mock.width, mock.height);
         const key = `${p.id}:${p.updatedAt}`;
-        let px = posters.current.get(key);
-        if (!px) {
-          const side = Math.max(...q.map((a) => a[1])) - Math.min(...q.map((a) => a[1]));
-          const c = await makePoster(p, Math.min(1600, Math.ceil(side * 1.25)));
-          px = canvasPixels(c);
+        const side = Math.max(...q.map((a) => a[1])) - Math.min(...q.map((a) => a[1]));
+        const long = Math.min(1600, Math.ceil(side * 1.25));
+        let hit = posters.current.get(key);
+        // a copy drawn for a smaller frame would look soft in a bigger one: draw it again, larger
+        if (!hit || hit.long < long) {
+          const c = await makePoster(p, long);
+          hit = { px: canvasPixels(c), long };
           c.width = c.height = 1;
-          posters.current.set(key, px);
+          posters.current.delete(key);
+          posters.current.set(key, hit);
           while (posters.current.size > CACHE) posters.current.delete(posters.current.keys().next().value as string);
         }
+        const px = hit.px;
         if (my !== gen.current) return;
         placePoster(out, mock, px, q, fit);
       }
