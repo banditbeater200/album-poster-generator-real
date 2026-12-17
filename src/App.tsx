@@ -36,6 +36,7 @@ import { applyStyle, READY_STYLES, readStyles, STYLES_KEY, type StylePreset, sty
 import { zipSequential } from './lib/zip';
 import { deleteSticker, getSticker, prepareSticker, putSticker, type StoredSticker } from './lib/stickerStore';
 import { textureImage } from './lib/textures';
+import { markDeleted, readSync, runSync, setSyncOn, SYNC_KEY, type CloudPoster, type SyncResult, type SyncState, writeSync, connect as connectSync } from './lib/sync';
 import './wall.css';
 
 type Tab = 'edit' | 'design' | 'export' | 'sources';
@@ -128,6 +129,15 @@ export default function App() {
   /** posters deleted while their album was still loading in the background */
   const deletedIds = useRef(new Set<string>());
   const [wallTick, setWallTick] = useState(0);
+  /** GitHub sync settings on this device (null when not connected) */
+  const [sync, setSync] = useState<SyncState | null>(() => readSync(localStorage));
+  const [syncBusy, setSyncBusy] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<{ kind: 'notice' | 'error' | 'warn'; text: string } | null>(null);
+  const syncRunning = useRef(false);
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
 
   // Fonts: load the selected pair (needed for measuring), then the rest in the background
   const pair = getFontPair(design.fontPairId);
@@ -200,6 +210,7 @@ export default function App() {
     const on = (e: StorageEvent) => {
       if (e.key === PROJECTS_KEY) setProjects(readProjects(localStorage));
       if (e.key === STYLES_KEY) setStyles(readStyles(localStorage));
+      if (e.key === SYNC_KEY) setSync(readSync(localStorage));
     };
     window.addEventListener('storage', on);
     return () => window.removeEventListener('storage', on);
@@ -229,6 +240,15 @@ export default function App() {
     }, 400);
     return () => clearTimeout(t);
   }, [projects, styles, currentId]);
+
+  // Sync settings are small: save them straight away
+  useEffect(() => {
+    try {
+      writeSync(localStorage, sync);
+    } catch {
+      /* storage full: the warning above covers it */
+    }
+  }, [sync]);
 
   // Spotify code
   useEffect(() => {
@@ -303,7 +323,8 @@ export default function App() {
   async function saveCover(id: string, c: Cover, uploaded: boolean) {
     await putCover(id, { bytes: c.bytes, mime: c.mime, uploaded });
     const thumb = await thumbFromCover(c);
-    if (thumb) patchProject(id, (p) => ({ ...p, thumb }));
+    // a new cover is a change worth syncing
+    patchProject(id, (p) => ({ ...p, ...(thumb ? { thumb } : {}), updatedAt: Date.now() }));
     // the Wall keeps its own copies: drop the old one so it reloads
     setWallCovers((w) => {
       if (!(id in w)) return w;
@@ -430,6 +451,7 @@ export default function App() {
       stickerGen.current++;
       setSticker(stickerWithUrl(s));
       setDesign((d) => ({ ...d, stickerOn: true }));
+      patchProject(id, (p) => ({ ...p, updatedAt: Date.now() }));
       setStickerError(saveError);
     } catch (e) {
       setStickerError((e as Error).message);
@@ -442,7 +464,10 @@ export default function App() {
     setSticker(null);
     setStickerError(null);
     setDesign((d) => ({ ...d, stickerOn: false }));
-    if (id) void deleteSticker(id);
+    if (id) {
+      void deleteSticker(id);
+      patchProject(id, (p) => ({ ...p, updatedAt: Date.now() }));
+    }
   }
 
   /** Edit tab changes. Typing into an empty poster makes it a saved poster too. */
@@ -474,7 +499,8 @@ export default function App() {
     });
   }
 
-  function newPoster() {
+  /** stay: keep the current screen (a poster deleted by a sync shouldn't move you away) */
+  function newPoster(stay = false) {
     loadCtrl.current?.abort();
     setDesign((d) => ({ ...d, ...AUTO_SF_COLORS }));
     coverGen.current++;
@@ -484,10 +510,16 @@ export default function App() {
     setCover(null);
     setNotice(null);
     setBusy(null);
-    setView('poster');
+    if (!stay) setView('poster');
   }
 
+  /** Delete posters by hand: synced ones are deleted on the other computers at the next sync */
   function deleteProjects(ids: string[]) {
+    setSync((s) => (s ? markDeleted(s, ids) : s));
+    removeProjects(ids);
+  }
+
+  function removeProjects(ids: string[], stay = false) {
     setProjects((list) => list.filter((p) => !ids.includes(p.id)));
     ids.forEach((id) => {
       deletedIds.current.add(id);
@@ -495,7 +527,7 @@ export default function App() {
       void deleteSticker(id);
     });
     setStatus((st) => Object.fromEntries(Object.entries(st).filter(([k]) => !ids.includes(k))));
-    if (currentId && ids.includes(currentId)) newPoster();
+    if (currentIdRef.current && ids.includes(currentIdRef.current)) newPoster(stay);
   }
 
   function styleById(styleId: string): Partial<Design> | null {
@@ -587,6 +619,128 @@ export default function App() {
     }
   }
 
+  /** The cloud copy of a poster: covers are included only when they can't be downloaded again */
+  async function cloudPoster(p: Project): Promise<CloudPoster> {
+    const c = await getCover(p.id);
+    const cover = c && (c.uploaded || !p.ref?.coverUrl) ? c : undefined;
+    if (cover && cover.bytes.length > 25 * 1024 * 1024) throw new Error('Its cover image is over 25 MB, too big to sync.');
+    const st = await getSticker(p.id);
+    return { project: p, ...(cover ? { cover } : {}), ...(st ? { sticker: st } : {}) };
+  }
+
+  /** Puts posters from the other computers into this one */
+  async function applySync(r: SyncResult, before: Project[]) {
+    const was = new Map(before.map((p) => [p.id, p.updatedAt]));
+    const taken: Project[] = [];
+    for (const cp of r.pulled) {
+      const id = cp.project.id;
+      const now = projectsRef.current.find((p) => p.id === id);
+      // edited here while the sync was running: keep this computer's version
+      if (now && now.updatedAt !== was.get(id)) continue;
+      if (cp.cover) await putCover(id, cp.cover);
+      else await deleteCover(id);
+      if (cp.sticker) await putSticker(id, cp.sticker).catch(() => undefined);
+      else await deleteSticker(id);
+      taken.push(cp.project);
+    }
+    if (taken.length) {
+      setProjects((list) => taken.reduce(upsertProject, list));
+      setWallCovers((w) => {
+        const next = { ...w };
+        for (const p of taken) {
+          const old = next[p.id];
+          if (old) URL.revokeObjectURL(old.url);
+          delete next[p.id];
+        }
+        return next;
+      });
+      setWallTick((t) => t + 1);
+      const open = taken.find((p) => p.id === currentIdRef.current);
+      if (open) {
+        setAlbum(open.album);
+        setDesign(open.design);
+        setRef(open.ref);
+        const gen = ++coverGen.current;
+        coverForProject(open).then((c) => {
+          if (coverGen.current === gen && currentIdRef.current === open.id) setCover(c);
+          else if (c) URL.revokeObjectURL(c.url);
+        });
+        const sgen = ++stickerGen.current;
+        getSticker(open.id).then((st) => {
+          if (stickerGen.current === sgen && currentIdRef.current === open.id) setSticker(st ? stickerWithUrl(st) : null);
+        });
+      }
+    }
+    if (r.deleteLocal.length) removeProjects(r.deleteLocal, true);
+    return taken.length;
+  }
+
+  /** Send and take synced posters. quiet: started on its own, so only problems are shown. */
+  async function syncNow(quiet = false, start?: SyncState) {
+    const s = start ?? syncRef.current;
+    if (!s || syncRunning.current) return;
+    syncRunning.current = true;
+    setSyncBusy('Checking GitHub…');
+    if (!quiet) setSyncMsg(null);
+    try {
+      const before = projectsRef.current;
+      const r = await runSync(s, before, { fetch: (...a) => fetch(...a), loadPoster: cloudPoster, progress: setSyncBusy });
+      const got = await applySync(r, before);
+      // keep anything switched on, off or deleted while the sync was running
+      setSync((cur) => {
+        if (!cur) return null;
+        const on = { ...r.state.on };
+        const pending = { ...r.state.pending };
+        for (const [id, v] of Object.entries(cur.pending)) {
+          if (s.pending[id]?.at !== v.at) {
+            pending[id] = v;
+            delete on[id];
+          }
+        }
+        for (const [id, v] of Object.entries(cur.on)) if (s.on[id] !== v) on[id] = v;
+        return { ...r.state, on, pending };
+      });
+      const parts: string[] = [];
+      if (r.sent) parts.push(`sent ${r.sent}`);
+      if (got) parts.push(`got ${got}`);
+      if (r.deleteLocal.length) parts.push(`deleted ${r.deleteLocal.length} (deleted on another computer)`);
+      if (r.unsync.length) parts.push(`${r.unsync.length} no longer synced (switched off on another computer)`);
+      if (r.failed.length) {
+        setSyncMsg({
+          kind: 'warn',
+          text: `Synced, but couldn’t send: ${r.failed.map((x) => `${x.name} (${x.reason})`).join('; ')}. It will be tried again next time.`,
+        });
+      } else if (!quiet || parts.length) {
+        setSyncMsg({ kind: 'notice', text: parts.length ? `Synced: ${parts.join(', ')}.` : 'Synced. Everything is up to date.' });
+      }
+    } catch (e) {
+      setSyncMsg({ kind: 'error', text: (e as Error).message });
+    } finally {
+      syncRunning.current = false;
+      setSyncBusy(null);
+    }
+  }
+
+  async function connectGitHub(token: string) {
+    if (syncRunning.current) return;
+    setSyncBusy('Connecting…');
+    setSyncMsg(null);
+    try {
+      const s = await connectSync((...a) => fetch(...a), token);
+      setSync(s);
+      setSyncBusy(null);
+      await syncNow(false, s);
+    } catch (e) {
+      setSyncMsg({ kind: 'error', text: (e as Error).message });
+      setSyncBusy(null);
+    }
+  }
+
+  function setPostersSynced(ids: string[], on: boolean) {
+    setSync((s) => (s ? setSyncOn(s, ids, on) : s));
+    if (on) setSyncMsg({ kind: 'notice', text: 'Tap Sync now to send it, or it goes the next time you open My posters.' });
+  }
+
   async function exportBackup() {
     const covers = new Map<string, { bytes: Uint8Array; mime: string; uploaded: boolean }>();
     for (const p of projects) {
@@ -625,6 +779,28 @@ export default function App() {
       alert((e as Error).message);
     }
   }
+
+  // Sync on its own when My posters is opened (at most once a minute)
+  useEffect(() => {
+    if (view !== 'collection' || !syncRef.current) return;
+    const last = syncRef.current.lastSync ?? 0;
+    if (Date.now() - last > 60_000) void syncNow(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  // Leaving the site with unsent changes to synced posters: try to send them
+  useEffect(() => {
+    const on = () => {
+      const s = syncRef.current;
+      if (document.visibilityState !== 'hidden' || !s) return;
+      const last = s.lastSync ?? 0;
+      const changed = Object.keys(s.pending).length || projectsRef.current.some((p) => p.id in s.on && p.updatedAt > last);
+      if (changed) void syncNow(true);
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Wall: load covers of all saved posters, one at a time
   useEffect(() => {
@@ -722,7 +898,7 @@ export default function App() {
           styles={styles}
           zipBusy={zipBusy}
           onOpen={openProject}
-          onNew={newPoster}
+          onNew={() => newPoster()}
           onDelete={deleteProjects}
           onApplyStyle={applyStyleTo}
           onAddAlbum={addAlbum}
@@ -730,6 +906,16 @@ export default function App() {
           onCancelZip={() => zipCtrl.current?.abort()}
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
+          sync={sync ? { login: sync.login, lastSync: sync.lastSync, on: sync.on } : null}
+          syncBusy={syncBusy}
+          syncMsg={syncMsg}
+          onConnect={connectGitHub}
+          onSyncNow={() => void syncNow()}
+          onDisconnect={() => {
+            setSync(null);
+            setSyncMsg({ kind: 'notice', text: 'Disconnected. Your posters are still here.' });
+          }}
+          onSetSync={setPostersSynced}
         />
       )}
 
