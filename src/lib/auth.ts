@@ -83,6 +83,34 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
+/**
+ * What the user probably meant to type. Phone keyboards often capitalise the first letter,
+ * add a space after a word, or are left on caps lock: each of those makes a right password
+ * look wrong. Returns the typed text first, then those fixes, without duplicates.
+ */
+export function passwordVariants(typed: string): string[] {
+  const out: string[] = [];
+  const add = (v: string) => {
+    if (v && !out.includes(v)) out.push(v);
+  };
+  const swapCase = (v: string) => [...v].map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())).join('');
+  const flipFirst = (v: string) => (v ? swapCase(v[0]) + v.slice(1) : v);
+  add(typed);
+  const trimmed = typed.trim();
+  add(trimmed);
+  add(flipFirst(trimmed));
+  add(swapCase(trimmed));
+  return out;
+}
+
+/** True when any likely variant of what was typed matches (see passwordVariants). */
+export async function verifyTyped(typed: string, stored: string): Promise<boolean> {
+  for (const v of passwordVariants(typed)) {
+    if (await verifyPassword(v, stored)) return true;
+  }
+  return false;
+}
+
 type ReadableStorage = Pick<Storage, 'getItem'>;
 
 function browserStorages(): Storage[] {

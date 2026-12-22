@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { hashPassword, isUnlocked, parseStored, UNLOCK_KEY, verifyPassword } from '../src/lib/auth';
+import { hashPassword, isUnlocked, parseStored, passwordVariants, UNLOCK_KEY, verifyPassword, verifyTyped } from '../src/lib/auth';
 
 const SALT = '00112233445566778899aabbccddeeff';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,5 +77,28 @@ describe('scripts/hash-password.ts', () => {
   it('prints empty output when SITE_PASSWORD is unset or empty', () => {
     expect(runScript(undefined).trim()).toBe('');
     expect(runScript('').trim()).toBe('');
+  });
+});
+
+describe('typing the password on a phone', () => {
+  it('lists the typed text first, then trimmed, first letter flipped and caps lock', () => {
+    expect(passwordVariants(' Secret9 ')).toEqual([' Secret9 ', 'Secret9', 'secret9', 'sECRET9']);
+    expect(passwordVariants('abc')).toEqual(['abc', 'Abc', 'ABC']);
+    expect(passwordVariants('')).toEqual([]);
+  });
+
+  it('forgives a capitalised first letter, a trailing space and caps lock', async () => {
+    const stored = await hashPassword('myPass42', SALT, 1000);
+    expect(await verifyTyped('myPass42', stored)).toBe(true);
+    expect(await verifyTyped('MyPass42', stored)).toBe(true);
+    expect(await verifyTyped('myPass42 ', stored)).toBe(true);
+    expect(await verifyTyped('MYpASS42', stored)).toBe(true);
+  });
+
+  it('still rejects a different password', async () => {
+    const stored = await hashPassword('myPass42', SALT, 1000);
+    expect(await verifyTyped('myPass43', stored)).toBe(false);
+    expect(await verifyTyped('mypass42', stored)).toBe(false);
+    expect(await verifyTyped('   ', stored)).toBe(false);
   });
 });
