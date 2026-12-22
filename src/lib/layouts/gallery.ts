@@ -13,12 +13,16 @@ import { bestTextColor, contrastRatio, mix } from '../color';
 import type { Metrics } from '../fonts';
 import { ellipsize, wrap, type LayoutInput, type LayoutParts, type Prim, type Rect } from '../layout';
 import { type Frame, zeroRect } from './common';
-import { drawTracks, isWidePage, MIN_PICK_CONTRAST, planTracks, resolveColorSpec, sfBackdrop, SF_DEFAULTS, swatchColors, trackSizeFraction } from './spotify';
+import { drawTracks, trackNumbers, isWidePage, MIN_PICK_CONTRAST, planTracks, resolveColorSpec, sfBackdrop, SF_DEFAULTS, swatchColors, trackSizeFraction } from './spotify';
 
 /** Condensed face of the date and the album length */
 export const GALLERY_DETAIL_FACE = 'BebasNeue-400';
 
-const LINE = 0.0045;
+const LINE = 0.0058;
+/** width of the lower line, × the column */
+const FOOT = 0.555;
+/** a tracklist beside the title may open up to this line height, to end level with the album length */
+const MAX_LH = 1.6;
 /** gap between the tracklist and what stands to its right */
 const GUTTER = 0.04;
 
@@ -58,7 +62,7 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
   const sf = input.sf ?? SF_DEFAULTS;
   const wide = isWidePage(W, H);
   const P = Math.min(W, H / Math.SQRT2);
-  const mg = Math.max(safe, Math.min(W, H) * 0.058);
+  const mg = Math.max(safe, Math.min(W, H) * 0.062);
   const page: Rect = { x: -b, y: -b, w: W + 2 * b, h: H + 2 * b };
 
   // ---- colours: white (or black) everywhere unless picked
@@ -135,32 +139,44 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
     }
     const avail = bottom - top;
     const gutter = GUTTER * u;
-    const nominal = trackSizeFraction(n) * u * (sf.trackScale ?? 1);
+    const nominal = 0.86 * trackSizeFraction(n) * u * (sf.trackScale ?? 1);
 
     // length, line and names, from the bottom up
     const dScale = sf.detailScale ?? 1;
-    let lenSize = 0.034 * u * dScale;
+    let lenSize = 0.038 * u * dScale;
     if (runtime) lenSize = Math.min(lenSize, (lenSize * boxW * 0.42) / m.width(runtime, dface, lenSize));
     const lenH = runtime ? capD * lenSize + 0.016 * u : 0;
-    const nameSize = 0.0185 * u * dScale;
+    const nameSize = 0.0175 * u * dScale;
     const footH = lenH + lineH;
-    const footW = Math.max(boxW * 0.42, runtime ? m.width(runtime, dface, lenSize) : 0);
+    const minFoot = Math.max(boxW * 0.42, runtime ? m.width(runtime, dface, lenSize) : 0);
 
     // title beside the tracklist when that leaves it big enough, else on a row of its own above it
     const tSize = (0.0665 * u * (sf.titleScale ?? 1) * 0.686) / capH;
     let stacked = n > 14;
-    let tp = planTracks(m, tracks, bface, nominal, stacked ? boxW - footW - gutter : boxW * 0.4, avail);
-    let tt = planTitle(m, title, hface, tSize, boxW - (tp.w ? tp.w + gutter : 0));
-    if (!stacked && tp.w && tt.scale < 0.6) stacked = true;
+    let tp = planTracks(m, tracks, bface, nominal, stacked ? boxW - minFoot - gutter : boxW * 0.4, avail);
+    let tt = planTitle(m, title, hface, tSize, boxW);
+    if (!stacked && tp.size) {
+      const lh = n > 1 ? Math.min(MAX_LH, Math.max(1.35, (avail / tp.size - capB) / (n - 1))) : 1.35;
+      tp = { ...tp, lh, h: (capB + (n - 1) * lh) * tp.size };
+      // the title only has to keep clear of the tracks at its own height
+      const numW = Math.max(...trackNumbers(tracks).map((l) => m.width(l, bface, tp.size))) + tp.size * 0.45;
+      const rowW = tracks.map((t) => Math.min(tp.w, t.duration ? tp.w : numW + m.width(t.title, bface, tp.size)));
+      for (let rows = 1; ; rows++) {
+        tt = planTitle(m, title, hface, tSize, boxW - Math.max(...rowW.slice(0, rows)) - gutter);
+        if (rows >= n || rows * lh * tp.size >= tt.h + 0.012 * u) break;
+      }
+      if (tt.scale < 0.6) stacked = true;
+    }
     if (stacked) {
       tt = planTitle(m, title, hface, tSize, boxW);
       const room = avail - (tt.h ? tt.h + 0.028 * u : 0);
-      tp = planTracks(m, tracks, bface, nominal, boxW - footW - gutter, Math.max(room, u * 0.02));
+      tp = planTracks(m, tracks, bface, nominal, boxW - minFoot - gutter, Math.max(room, u * 0.02));
     }
-    const namesRoom = avail - tt.h - footH - 0.05 * u;
-    const perName = nameSize * 1.28;
+    const footW = Math.max(minFoot, Math.min(boxW * FOOT, boxW - (tp.w ? tp.w + gutter : 0)));
+    const namesRoom = avail - tt.h - footH - 0.06 * u;
+    const perName = nameSize * 1.4;
     const shown = names.slice(0, Math.max(0, Math.min(10, Math.floor(namesRoom / perName))));
-    const small = n > 0 && tp.size < nominal * 0.8 - 1e-9;
+    const small = n > 0 && tp.size < nominal * 0.93 - 1e-9;
     const fits = avail >= tt.h + 0.03 * u + footH && (!stacked || !n || avail >= tt.h + 0.028 * u + tp.h - 1e-6);
     return { u, lineH, headCap, headH, stripH, boxX, boxW, cover, stripY, top, avail, lenSize, lenH, nameSize, perName, footW, stacked, tp, tt, shown, small, fits };
   };
@@ -227,7 +243,7 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
   y -= p.lenH;
   if (runtime || p.shown.length) {
     items.push({ type: 'rect', x: right - p.footW, y: y - p.lineH, w: p.footW, h: p.lineH, fill: col.line, role: 'rule' });
-    y -= p.lineH + 0.02 * u;
+    y -= p.lineH + 0.03 * u;
     p.shown.forEach((name, i) => {
       txt(ellipsize(m, name, bface, p.nameSize, p.footW), right, y - (p.shown.length - 1 - i) * p.perName, bface, p.nameSize, col.track, 'credit', true);
     });

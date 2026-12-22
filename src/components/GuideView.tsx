@@ -243,8 +243,8 @@ const SECTIONS: Section[] = [
         <h4>Poster type</h4>
         <p>
           Five small pictures made from your own cover: <B>Blurred cover</B>, <B>Full image</B>, <B>Fade</B>,{' '}
-          <B>Solid colour</B> and <B>Gallery</B>. Tap one to switch; your colours and sizes stay the same. Gallery brings its own wide font
-          unless you picked another one.
+          <B>Solid colour</B> and <B>Gallery</B>. Tap one to switch; your colours and sizes stay the same. Gallery brings its own wide font;
+          you can pick another one afterwards.
         </p>
         <h4>Fonts</h4>
         <p>

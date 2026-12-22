@@ -165,6 +165,7 @@ export function DesignPanel({
   const square = design.sfBackground === 'blur' || design.sfBackground === 'solid' || design.sfBackground === 'gallery';
   /** Gallery has a fixed arrangement: the controls that move parts around do nothing there */
   const gallery = design.sfBackground === 'gallery';
+  const normalDarken = gallery ? 8 : 25;
   return (
     <div className="panel">
         <div className="sf-box">
@@ -179,7 +180,7 @@ export function DesignPanel({
               onChange={(v) => {
                 // a picked colour starts out undarkened, so it looks like the one that was tapped
                 const was = design.sfBgColor === 'auto';
-                const darken = v !== 'auto' && was && design.sfDarken === 25 ? 0 : v === 'auto' && !was && design.sfDarken === 0 ? 25 : design.sfDarken;
+                const darken = v !== 'auto' && was && design.sfDarken === normalDarken ? 0 : v === 'auto' && !was && design.sfDarken === 0 ? normalDarken : design.sfDarken;
                 onDesign({ sfBgColor: v, sfDarken: darken });
               }}
             />

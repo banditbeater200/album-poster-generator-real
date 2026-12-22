@@ -19,10 +19,24 @@ export const SF_TYPES: SfType[] = [
 /** The font Gallery is designed for */
 const GALLERY_FONT = 'archivo';
 
-/** What changes when a type is picked: Gallery brings its own font, unless another font was chosen. */
-export function typePatch(d: Pick<Design, 'fontPairId'>, id: SfType['id']): Partial<Design> {
-  if (id === 'gallery' && d.fontPairId === DEFAULT_FONT_PAIR_ID) return { sfBackground: id, fontPairId: GALLERY_FONT };
-  if (id !== 'gallery' && d.fontPairId === GALLERY_FONT) return { sfBackground: id, fontPairId: DEFAULT_FONT_PAIR_ID };
+const NORMAL_DARKEN = 25;
+const GALLERY_DARKEN = 8;
+
+/**
+ * What changes when a type is picked: Gallery always starts with its own font and a brighter
+ * background (both can be changed afterwards); leaving it goes back to the normal ones, or to
+ * `fontBefore` when that is known.
+ */
+export function typePatch(d: Pick<Design, 'fontPairId' | 'sfBackground' | 'sfDarken'>, id: SfType['id'], fontBefore?: string | null): Partial<Design> {
+  const was = d.sfBackground === 'gallery';
+  if (id === 'gallery' && !was)
+    return { sfBackground: id, fontPairId: GALLERY_FONT, sfTitleFont: 'same', ...(d.sfDarken === NORMAL_DARKEN ? { sfDarken: GALLERY_DARKEN } : {}) };
+  if (id !== 'gallery' && was)
+    return {
+      sfBackground: id,
+      ...(d.fontPairId === GALLERY_FONT ? { fontPairId: fontBefore || DEFAULT_FONT_PAIR_ID } : {}),
+      ...(d.sfDarken === GALLERY_DARKEN ? { sfDarken: NORMAL_DARKEN } : {}),
+    };
   return { sfBackground: id };
 }
 

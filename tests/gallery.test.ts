@@ -114,10 +114,14 @@ describe('Gallery', () => {
     }
   });
 
-  it('brings its own font, but keeps one that was picked', () => {
-    expect(typePatch({ fontPairId: 'inter' }, 'gallery').fontPairId).toBe('archivo');
-    expect(typePatch({ fontPairId: 'archivo' }, 'fade').fontPairId).toBe('inter');
-    expect(typePatch({ fontPairId: 'anton' }, 'gallery')).toEqual({ sfBackground: 'gallery' });
+  it('brings its own font and a brighter background, and gives the old ones back', () => {
+    const from = { ...DEFAULT_DESIGN, fontPairId: 'anton' };
+    const g = { ...from, ...typePatch(from, 'gallery') };
+    expect(g).toMatchObject({ fontPairId: 'archivo', sfTitleFont: 'same', sfDarken: 8 });
+    expect({ ...g, ...typePatch(g, 'fade', 'anton') }).toEqual({ ...from, sfBackground: 'fade' });
+    expect(typePatch(g, 'blur').fontPairId).toBe('inter');
+    expect(typePatch({ ...g, fontPairId: 'krona', sfDarken: 40 }, 'blur', 'anton')).toEqual({ sfBackground: 'blur' });
+    expect(typePatch({ ...g, fontPairId: 'krona' }, 'gallery')).toEqual({ sfBackground: 'gallery' });
     expect(requiredFaces(design())).toEqual(expect.arrayContaining(['ArchivoExpanded-900', 'Montserrat-400', 'BebasNeue-400']));
   });
 

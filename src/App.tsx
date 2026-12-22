@@ -403,6 +403,7 @@ export default function App() {
   }
 
   // Gallery prints the band members: look them up once per poster (an emptied field stays empty)
+  const fontBeforeGallery = useRef<string | null>(null);
   const membersTried = useRef<string | null>(null);
   useEffect(() => {
     const id = currentId;
@@ -1034,7 +1035,10 @@ export default function App() {
               )}
               {tab === 'design' && layout && (
                 <>
-                  <TypePicker design={design} cover={cover} bgSample={bgSample} onPick={(id) => patchDesign(typePatch(design, id))} />
+                  <TypePicker design={design} cover={cover} bgSample={bgSample} onPick={(id) => {
+                      if (id === 'gallery' && design.sfBackground !== 'gallery') fontBeforeGallery.current = design.fontPairId;
+                      patchDesign(typePatch(design, id, fontBeforeGallery.current));
+                    }} />
                   <StylePanel
                     styles={styles}
                     onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}

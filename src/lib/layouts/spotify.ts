@@ -344,6 +344,8 @@ interface TrackPlan {
   h: number;
   truncated: number;
   forced: boolean;
+  /** line height, × size (default TRACK_LH) */
+  lh?: number;
 }
 
 /** Size, columns and footprint of the tracklist (bottom-aligned; last baseline = bottom). */
@@ -404,7 +406,7 @@ export function drawTracks(m: Metrics, tracks: LayoutInput['tracks'], face: stri
   tracks.forEach((t, i) => {
     const { col, row } = pos[i];
     const cx = colX[col];
-    const y = bottom - (rows - 1 - row) * size * TRACK_LH;
+    const y = bottom - (rows - 1 - row) * size * (plan.lh ?? TRACK_LH);
     items.push({ type: 'text', x: cx, y, text: labels[i], face, size, fill, width: m.width(labels[i], face, size), role: 'track-number' });
     let dw = 0;
     if (t.duration) {
