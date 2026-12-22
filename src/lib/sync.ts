@@ -219,12 +219,17 @@ interface Gist {
   files: Record<string, GistFile | null>;
 }
 
+/** The GitHub account a key belongs to. */
+export async function keyOwner(f: Fetch, token: string): Promise<string> {
+  return (await gh<{ login: string }>(f, token, '/user')).login;
+}
+
 /** Checks the key, then finds this site's gist on the account, or makes a new secret one. */
 export async function connect(f: Fetch, rawToken: string): Promise<SyncState> {
   const token = rawToken.trim();
   if (!token) throw new SyncError('Paste the key first.');
   if (/\s/.test(token)) throw new SyncError('That doesn’t look like a GitHub key. Copy it again, without spaces.');
-  const user = await gh<{ login: string }>(f, token, '/user');
+  const login = await keyOwner(f, token);
   let gistId: string | null = null;
   for (let page = 1; page <= 30 && !gistId; page++) {
     const list = await gh<Gist[]>(f, token, `/gists?per_page=100&page=${page}`);
@@ -238,7 +243,7 @@ export async function connect(f: Fetch, rawToken: string): Promise<SyncState> {
     });
     gistId = made.id;
   }
-  return { token, login: user.login, gistId, on: {}, pending: {}, lastSync: null };
+  return { token, login, gistId, on: {}, pending: {}, lastSync: null };
 }
 
 async function fileText(f: Fetch, file: GistFile): Promise<string> {

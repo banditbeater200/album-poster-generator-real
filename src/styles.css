@@ -716,7 +716,31 @@ button.icon {
   font-size: 14px;
 }
 
-/* Sync between computers */
+/* Sync between devices */
+.connect-open {
+  width: 100%;
+  margin-top: 10px;
+}
+.connect-box {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.connect-box p:first-child {
+  margin-top: 0;
+}
+/* always black on white: scanners need the contrast, also in the dark theme */
+.connect-qr {
+  display: block;
+  width: min(100%, 280px);
+  margin: 0 auto;
+  border-radius: 8px;
+}
+.connect-ask {
+  border: 2px solid var(--accent);
+  margin-bottom: 12px;
+}
 .sync-steps {
   margin: 8px 0 12px;
   padding-left: 22px;

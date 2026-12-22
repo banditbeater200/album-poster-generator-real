@@ -5,6 +5,7 @@ import { type Project, projectName } from '../lib/projects';
 import type { SearchResult } from '../lib/sources/types';
 import type { StylePreset } from '../lib/styles';
 import { TOKEN_URL } from '../lib/sync';
+import { ConnectAnother } from './ConnectDevice';
 import { SearchBox } from './SearchBox';
 import { StyleOptions } from './StyleOptions';
 
@@ -12,6 +13,7 @@ import { StyleOptions } from './StyleOptions';
 export interface SyncInfo {
   login: string;
   lastSync: number | null;
+  token: string;
 }
 
 interface Props {
@@ -206,8 +208,12 @@ export function CollectionView(props: Props) {
               <li>
                 Tap <b>Generate token</b> at the bottom, then copy the key. It starts with <code>ghp_</code>.
               </li>
-              <li>Paste it below and tap Connect. Do this once on each device.</li>
+              <li>Paste it below and tap Connect.</li>
             </ol>
+            <p className="small">
+              Already connected on another device? There, tap <b>Connect another device</b> in My posters and scan the code with this
+              one. You don’t need a new key.
+            </p>
             <form
               className="row"
               onSubmit={(e) => {
@@ -256,6 +262,7 @@ export function CollectionView(props: Props) {
                 Disconnect
               </button>
             </div>
+            <ConnectAnother token={sync.token} />
             <p className="muted small">
               This happens every time you open the site and a few seconds after each change, on every device you connected. If a
               poster was changed on two devices, the latest change wins. Deleting a poster deletes it on all of them.

@@ -368,7 +368,8 @@ const SECTIONS: Section[] = [
         <h4>Backup and other devices</h4>
         <p>
           Posters are saved in this browser. To see them on your other devices too, connect GitHub under{' '}
-          <B>Sync between your devices</B> in My posters, once on each device. After that everything syncs by itself.
+          <B>Sync between your devices</B> in My posters. For every other device, tap <B>Connect another device</B> there and scan the code with its camera. After
+          that everything syncs by itself.
           To move or keep them safe: <B>Save backup file</B> on one device, then <B>Load backup file</B> on the other.
           Clearing your browser data deletes saved posters, so save a backup now and then.
         </p>

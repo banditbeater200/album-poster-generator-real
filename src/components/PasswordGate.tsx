@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { hasSubtleCrypto, isUnlocked, lock, rememberUnlock, verifyTyped } from '../lib/auth';
+import { receivedToken } from '../lib/deviceLink';
 import '../gate.css';
 
 const STORED_HASH = (import.meta.env.VITE_PASSWORD_HASH ?? '').trim();
@@ -38,6 +39,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
     <main className="gate-screen">
       <form className="gate-card" onSubmit={onSubmit}>
         <h1 className="gate-title">Album Poster Generator</h1>
+        {receivedToken() && <p className="gate-hint">Type the password to finish connecting this device.</p>}
         <label className="gate-label" htmlFor="gate-password">
           Password
         </label>

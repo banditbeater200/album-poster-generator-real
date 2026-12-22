@@ -11,6 +11,7 @@ import { SourcesPanel } from './components/SourcesPanel';
 import { StylePanel } from './components/StylePanel';
 import { ThemeToggle } from './components/ThemeToggle';
 import { TypePicker } from './components/TypePicker';
+import { ConnectAsk } from './components/ConnectDevice';
 import { WallView } from './components/WallView';
 import { MockupView } from './components/MockupView';
 import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
@@ -737,7 +738,9 @@ export default function App() {
   }
 
   async function connectGitHub(token: string) {
-    if (syncRunning.current) return;
+    setSyncBusy('Connecting…');
+    // a sync with the previous account may still be finishing
+    while (syncRunning.current) await new Promise((r) => setTimeout(r, 200));
     setSyncBusy('Connecting…');
     setSyncMsg(null);
     try {
@@ -899,6 +902,15 @@ export default function App() {
         ))}
       </nav>
 
+      <ConnectAsk
+        login={sync?.login ?? null}
+        currentToken={sync?.token ?? null}
+        onConnect={(token) => {
+          setView('collection'); // where the progress and result are shown
+          void connectGitHub(token);
+        }}
+      />
+
       {view === 'guide' && <GuideView />}
 
       {view === 'collection' && (
@@ -917,7 +929,7 @@ export default function App() {
           onCancelZip={() => zipCtrl.current?.abort()}
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
-          sync={sync ? { login: sync.login, lastSync: sync.lastSync } : null}
+          sync={sync ? { login: sync.login, lastSync: sync.lastSync, token: sync.token } : null}
           syncBusy={syncBusy}
           syncMsg={syncMsg}
           onConnect={connectGitHub}
