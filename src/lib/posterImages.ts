@@ -7,11 +7,12 @@
  *   'sf-ext-h:<frac>'         same, to the right of the cover on wide pages
  *   'ramp-v:#rrggbb:<frac>'   colour fading in top → bottom (PNG with alpha)
  *   'ramp-h:#rrggbb:<frac>'   colour fading in left → right (PNG with alpha)
+ *   'shadow:<corner>'         soft shadow behind the cover (PNG with alpha)
  *   'texture'                 the texture tile (from ExtraImages.texture)
  *   'sticker'                 the user's sticker (from ExtraImages.sticker)
  */
 import type { Layout } from './layout';
-import { blurredBackground, extensionImage, prepareCover, rampImage } from './spotifyBackground';
+import { blurredBackground, extensionImage, prepareCover, rampImage, shadowImage } from './spotifyBackground';
 
 export interface PosterImage {
   bytes: Uint8Array;
@@ -102,6 +103,8 @@ export async function buildPosterImages(
     let job: Promise<PosterImage> | null = null;
     if (ramp) {
       job = cached(ramps, key, async () => fromBlob(await rampImage(ramp[2], ramp[1] as 'v' | 'h', Number(ramp[3]))));
+    } else if (key.startsWith('shadow:')) {
+      job = cached(ramps, key, async () => fromBlob(await shadowImage(Number(key.slice(7)))));
     } else if (key.startsWith('sf-ext-') && cover) {
       const ext = /^sf-ext-([vh]):([\d.]+)$/.exec(key);
       if (ext) {

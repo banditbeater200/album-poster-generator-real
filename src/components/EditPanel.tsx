@@ -113,6 +113,13 @@ export function EditPanel({ album, design, onAlbum, onDesign, onUpload, spotifyS
 
       <label className="field">
         <span>
+          Band members <small>one per line, printed by the Gallery type</small>
+        </span>
+        <textarea rows={4} value={album.credits ?? ''} onChange={(e) => set({ credits: e.target.value })} />
+      </label>
+
+      <label className="field">
+        <span>
           Spotify album link <small>optional, adds a scannable Spotify code</small>
         </span>
         <input

@@ -12,7 +12,7 @@ import { artistLines, autoColors, deltaE, logoPath, MIN_SWATCH_DE, splitArtists,
 import { DEFAULT_DESIGN, type AlbumData, type Design } from '../src/lib/model';
 import { buildLayout, totalRuntime } from '../src/lib/poster';
 import { normalizeProject } from '../src/lib/projects';
-import { boxBlur, cropToPage, extensionPixels, sampleBackground } from '../src/lib/spotifyBackground';
+import { boxBlur, cropToPage, extensionPixels, sampleBackground, shadowPixels } from '../src/lib/spotifyBackground';
 import { parseSpotifySvg } from '../src/lib/spotify';
 import { STYLE_FIELDS } from '../src/lib/styles';
 import { formatLongDate } from '../src/lib/text';
@@ -36,7 +36,7 @@ const album = (n: number, discs = false): AlbumData => ({
   spotifyUrl: '',
 });
 
-const sf = (d: Partial<Design> = {}): Design => ({ ...DEFAULT_DESIGN, ...d });
+const sf = (d: Partial<Design> = {}): Design => ({ ...DEFAULT_DESIGN, sfHead: 'equal', ...d });
 
 type Text = Extract<Prim, { type: 'text' }>;
 const texts = (l: Layout, role?: string) => l.items.filter((p): p is Text => p.type === 'text' && (!role || p.role === role));
@@ -96,8 +96,8 @@ function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe', o: { left?
 }
 
 describe('Spotify style: config and saved designs', () => {
-  it('has four poster types; anything unknown is the blurred cover', () => {
-    expect(SF_TYPES.map((t) => t.id)).toEqual(['blur', 'full', 'fade', 'solid']);
+  it('has five poster types; anything unknown is the blurred cover', () => {
+    expect(SF_TYPES.map((t) => t.id)).toEqual(['blur', 'full', 'fade', 'solid', 'gallery']);
     expect(getSfType('fade').label).toBe('Fade');
     expect(getSfType('nope').id).toBe('blur');
   });
@@ -106,14 +106,14 @@ describe('Spotify style: config and saved designs', () => {
     const d = normalizeProject({ id: 'x', design: saved }).design;
     expect(d).toEqual(saved);
     const draw = (x: Design) => buildLayout(testFonts(), album(12), x, PAL, null, { bgSample: SAMPLE });
-    expect(draw(d)).toEqual(draw(sf({ fontPairId: 'bebas', sizeId: 'A4' })));
+    expect(draw(d)).toEqual(draw(sf({ fontPairId: 'bebas', sizeId: 'A4', sfHead: DEFAULT_DESIGN.sfHead })));
     check(draw(d), 12);
   });
   it('switching the type keeps every other setting', () => {
     const mine = sf({ sfDarken: 40, sfSwap: true, sfTitleSize: 120, sizeId: 'A3' });
     for (const t of SF_TYPES) expect({ ...mine, sfBackground: t.id }).toMatchObject({ sfDarken: 40, sfSwap: true, sfTitleSize: 120, sizeId: 'A3' });
     const sigs = SF_TYPES.map((t) => JSON.stringify(buildLayout(testFonts(), album(9), { ...mine, sfBackground: t.id }, PAL, null, { bgSample: SAMPLE }).items));
-    expect(new Set(sigs).size).toBe(4);
+    expect(new Set(sigs).size).toBe(5);
   });
   it('old saves get the new defaults; style fields include the Spotify options', () => {
     const old = { ...DEFAULT_DESIGN } as Partial<Design>;
@@ -162,13 +162,13 @@ describe('Spotify style: every preset × font pair × track count × background'
       }
     }
   });
-  it('proportions (50×70, short title): title 5 %, date 1.9 %, tracks 2.2 %, swatches 43 % × 0.2', () => {
+  it('proportions (50×70, short title): title 5 %, date 2.1 %, tracks 2.2 %, swatches 43 % × 0.2', () => {
     const short = ['all-american bitch', 'bad idea right?', 'vampire', 'lacy', 'ballad of a homeschooled girl', 'making the bed', 'logical', 'get him back!', 'love is embarrassing', 'the grudge', 'pretty isn\'t pretty', 'teenage dream'];
     const l = buildLayout(testFonts(), { ...album(0), tracks: short.map((title) => ({ title })), title: 'GUTS', artist: 'Olivia Rodrigo' }, sf({ bleedMm: 0 }), PAL, null, { bgSample: SAMPLE });
     const P = Math.min(500, 700 / Math.SQRT2);
     expect(texts(l, 'title')[0].size / P).toBeCloseTo(0.05, 3);
     expect(texts(l, 'artist')[0].size).toBeCloseTo(texts(l, 'title')[0].size, 6);
-    expect(texts(l, 'sf-date')[0].size / P).toBeCloseTo(0.019, 3);
+    expect(texts(l, 'sf-date')[0].size / P).toBeCloseTo(0.021, 3);
     expect(texts(l, 'track-title')[0].size / P).toBeCloseTo(0.022, 3);
     const sw = l.items.filter((p) => p.type === 'rect' && p.role === 'swatch').map(box);
     const rowW = sw.at(-1)!.x + sw.at(-1)!.w - sw[0].x;
@@ -402,7 +402,7 @@ describe('cover analysis (pure)', () => {
   };
   it('samples a flat cover as its colour', () => {
     const s = sampleBackground(solid(40, 40, [200, 60, 30]), 500, 700);
-    expect(s).toEqual({ text: '#c83c1e', edge: '#c83c1e', bottom: '#c83c1e', right: '#c83c1e' });
+    expect(s).toEqual({ text: '#c83c1e', edge: '#c83c1e', bottom: '#c83c1e', right: '#c83c1e', top: '#c83c1e' });
   });
   it('the blur keeps a flat image flat and the crop matches the page shape', () => {
     const out = boxBlur(solid(20, 10, [10, 20, 30]), 3);
@@ -523,6 +523,76 @@ describe('overlays on every poster type', () => {
     const tall = stickerRect(500, 700, { x: 50, y: 50, size: 100, aspect: 3 })!;
     expect(tall.h).toBeCloseTo(700);
     expect(stickerRect(500, 700, { x: 50, y: 50, size: 20, aspect: 0 })).toBeNull();
+  });
+});
+
+describe('Big album title, background colour and cover finish', () => {
+  it('new and older posters get the big album title', () => {
+    expect(DEFAULT_DESIGN.sfHead).toBe('title');
+    expect(normalizeProject({ id: 'x', design: { sizeId: 'A4' } as Design }).design.sfHead).toBe('title');
+    for (const k of ['sfHead', 'sfBgColor', 'sfCorners', 'sfShadow']) expect(STYLE_FIELDS).toContain(k);
+  });
+  it('title above the smaller artist, inside the safe area, at every size and font', () => {
+    for (const preset of SIZE_PRESETS) {
+      for (const fp of FONT_PAIRS) {
+        for (const n of [0, 13, 39]) {
+          for (const sfTitleSize of [70, 100, 150]) {
+            const l = buildLayout(testFonts(), album(n), sf({ sizeId: preset.id, fontPairId: fp.id, sfHead: 'title', sfTitleSize }), PAL, spotify, { bgSample: SAMPLE });
+            const t = texts(l, 'title');
+            const a = texts(l, 'artist');
+            expect(a[0].size).toBeLessThan(t[0].size * 0.6);
+            expect(a[0].y).toBeGreaterThan(t.at(-1)!.y);
+            const all = l.items.filter((p) => p.type === 'text').map(box);
+            for (const b of all) {
+              expect(b.x).toBeGreaterThanOrEqual(l.safe.x - E);
+              expect(b.x + b.w).toBeLessThanOrEqual(l.safe.x + l.safe.w + E);
+              expect(b.y + b.h).toBeLessThanOrEqual(l.safe.y + l.safe.h + E);
+            }
+            for (const x of [...t, ...a]) expect(overlaps(box(x), l.cover)).toBe(false);
+          }
+        }
+      }
+    }
+  });
+  it('a picked background colour is used as it is, and the text stays readable on it', () => {
+    PAL.slice(0, 5).forEach((c, i) => {
+      for (const bg of ['fade', 'solid'] as const) {
+        const l = buildLayout(testFonts(), album(9), sf({ sfBackground: bg, sfBgColor: `p${i}`, sfDarken: 0 }), PAL, null, { bgSample: SAMPLE });
+        expect(l.items.find((p) => p.type === 'rect' && p.role === 'band')).toMatchObject({ fill: c });
+        for (const t of texts(l)) expect(contrastRatio(t.fill, c), `${c} ${t.role}`).toBeGreaterThanOrEqual(4.4);
+      }
+    });
+    const draw = (d: Partial<Design>) => buildLayout(testFonts(), album(9), sf(d), PAL, null, { bgSample: SAMPLE }).items;
+    expect(draw({ sfBackground: 'full', sfBgColor: 'p1' })).toEqual(draw({ sfBackground: 'full' }));
+    expect(draw({ sfBackground: 'blur', sfBgColor: 'p1' })).not.toEqual(draw({ sfBackground: 'blur' }));
+  });
+  it('small text is never dim', () => {
+    for (const behind of ['#050909', '#141022', '#f4f1ea', '#335544']) {
+      const c = autoColors(['#050909', '#4a4e5e', '#76839f', '#b0c4e3', '#e4ecf4'], behind);
+      expect(contrastRatio(c.detail, behind)).toBeGreaterThanOrEqual(contrastRatio('#FFFFFF', behind) < 7 && contrastRatio('#141414', behind) < 7 ? 4.5 : 7);
+    }
+  });
+  it('corners and shadow: only for the types with a square cover, shadow under it', () => {
+    for (const bg of BACKGROUNDS) {
+      const l = buildLayout(testFonts(), album(9), sf({ sfBackground: bg, sfCorners: 'round', sfShadow: true }), PAL, null, { bgSample: SAMPLE });
+      const cover = l.items.findIndex((p) => p.type === 'cover');
+      const shadow = l.items.findIndex((p) => p.type === 'bgimage' && p.key.startsWith('shadow:'));
+      const c = l.items[cover] as Extract<Prim, { type: 'cover' }>;
+      if (bg === 'blur' || bg === 'solid') {
+        expect(c.radius! / c.w).toBeCloseTo(0.07);
+        expect(shadow).toBe(cover - 1);
+      } else {
+        expect(c.radius).toBeUndefined();
+        expect(shadow).toBe(-1);
+      }
+    }
+  });
+  it('the shadow has faded out before the edge of its picture', () => {
+    const n = 128;
+    const px = shadowPixels(n, 0.07);
+    const a = (x: number, y: number) => px[(y * n + x) * 4 + 3];
+    expect(a(n / 2, n / 2)).toBe(255);
+    for (let i = 0; i < n; i++) for (const v of [a(i, 0), a(0, i), a(i, n - 1), a(n - 1, i)]) expect(v).toBeLessThanOrEqual(2);
   });
 });
 

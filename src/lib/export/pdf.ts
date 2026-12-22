@@ -1,8 +1,12 @@
 import fontkit from '@pdf-lib/fontkit';
 import {
+  appendBezierCurve,
   BlendMode,
   clip,
+  closePath,
   endPath,
+  lineTo,
+  moveTo,
   PDFDocument,
   type PDFFont,
   type PDFImage,
@@ -17,6 +21,24 @@ import { roundedRectPath } from '../spotify';
 
 const PT_PER_MM = 72 / 25.4;
 export const mmToPt = (mm: number) => mm * PT_PER_MM;
+
+/** Path of a rectangle with rounded corners, in points (origin bottom-left). */
+function roundedRect(x: number, y: number, w: number, h: number, radius: number) {
+  const r = Math.min(radius, w / 2, h / 2);
+  const c = r * (1 - 0.5522847498); // where a Bézier curve's handles make a quarter circle
+  return [
+    moveTo(x + r, y),
+    lineTo(x + w - r, y),
+    appendBezierCurve(x + w - c, y, x + w, y + c, x + w, y + r),
+    lineTo(x + w, y + h - r),
+    appendBezierCurve(x + w, y + h - c, x + w - c, y + h, x + w - r, y + h),
+    lineTo(x + r, y + h),
+    appendBezierCurve(x + c, y + h, x, y + h - c, x, y + h - r),
+    lineTo(x, y + r),
+    appendBezierCurve(x, y + c, x + c, y, x + r, y),
+    closePath(),
+  ];
+}
 
 export interface PdfCoverImage {
   bytes: Uint8Array;
@@ -146,7 +168,7 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
           const scale = Math.max(w / cover.width, h / cover.height);
           const dw = cover.width * scale;
           const dh = cover.height * scale;
-          page.pushOperators(pushGraphicsState(), rectangle(x, y, w, h), clip(), endPath());
+          page.pushOperators(pushGraphicsState(), ...(p.radius ? roundedRect(x, y, w, h, mmToPt(p.radius)) : [rectangle(x, y, w, h)]), clip(), endPath());
           page.drawImage(image, { x: x - (dw - w) / 2, y: y - (dh - h) / 2, width: dw, height: dh });
           page.pushOperators(popGraphicsState());
         } else {
@@ -158,7 +180,7 @@ export async function renderPdf(layout: Layout, cover: PdfCoverImage | null, opt
         const img = await imageFor(p.key);
         const op = p.opacity !== undefined && p.opacity < 1 ? { opacity: p.opacity } : {};
         if (img) page.drawImage(img, { x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), ...op });
-        else if (!p.key.startsWith('ramp'))
+        else if (!/^(ramp|shadow)/.test(p.key))
           page.drawRectangle({ x: X(p.x), y: Y(p.y + p.h), width: mmToPt(p.w), height: mmToPt(p.h), color: color(p.fill), ...op });
         break;
       }

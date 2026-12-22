@@ -1,4 +1,4 @@
-import { SF_TYPES } from '../config/sfTypes';
+import { SF_TYPES, typePatch } from '../config/sfTypes';
 import { DEFAULT_DESIGN, type Design } from './model';
 import type { KeyValue } from './projects';
 
@@ -36,6 +36,10 @@ export const STYLE_FIELDS = [
   'sfCoverSize',
   'sfCoverPos',
   'sfSwap',
+  'sfHead',
+  'sfBgColor',
+  'sfCorners',
+  'sfShadow',
   'textureId',
   'textureStrength',
 ] as const satisfies readonly (keyof Design)[];
@@ -92,7 +96,7 @@ function ready(id: string, name: string, patch: Partial<Design>): ReadyStyle {
 
 /** Ready-made styles, always in the style lists: one per poster type. Ids stay as they were. */
 export const READY_STYLES: ReadyStyle[] = SF_TYPES.map((t) =>
-  ready(t.id === 'blur' ? 'spotify' : `spotify-${t.id}`, t.label, { sfBackground: t.id }),
+  ready(t.id === 'blur' ? 'spotify' : `spotify-${t.id}`, t.label, typePatch(DEFAULT_DESIGN, t.id)),
 );
 
 export function isReadyStyle(id: string): boolean {

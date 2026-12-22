@@ -6,5 +6,7 @@ export interface SearchResult {
   year?: string;
   trackCount?: number;
   type?: string;
+  /** a single, not an album or EP */
+  single?: boolean;
   thumbUrl?: string;
 }

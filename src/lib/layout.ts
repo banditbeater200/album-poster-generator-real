@@ -51,7 +51,11 @@ export type Prim =
    * The album cover. Always `fit: cover`: the image is scaled to cover the rect and centre-cropped
    * to the rect's aspect ratio (a square rect gives a centred square crop).
    */
-  | { type: 'cover'; x: number; y: number; w: number; h: number; fill: string; role?: string }
+  | {
+      type: 'cover'; x: number; y: number; w: number; h: number; fill: string; role?: string;
+      /** rounded corners */
+      radius?: number;
+    }
   | { type: 'spotify'; x: number; y: number; w: number; h: number; fill: string; code: SpotifyCode }
   /**
    * A generated raster drawn stretched to exactly this rect (see src/lib/posterImages.ts for the
@@ -77,7 +81,7 @@ export type Prim =
 
 /** Spotify style options + what the cover analysis found (see layouts/spotify.ts). */
 export interface SpotifyStyleInput {
-  background: 'blur' | 'full' | 'fade' | 'solid';
+  background: 'blur' | 'full' | 'fade' | 'solid' | 'gallery';
   darken: number;
   titleColor: string;
   detailColor: string;
@@ -104,10 +108,20 @@ export interface SpotifyStyleInput {
   coverPos?: 'auto' | 'top' | 'middle' | 'low';
   /** tracklist on the right, title column on the left */
   swap?: boolean;
+  /** 'title' = big album title with the artist small beneath it; 'equal' = both the same size */
+  head?: 'title' | 'equal';
+  /** background colour (same format as titleColor); 'auto' = measured from the cover. Not used by 'full'. */
+  bgColor?: string;
+  /** rounded cover corners, as a fraction of the cover's side (blur and solid backgrounds) */
+  corner?: number;
+  /** soft shadow behind the cover (blur and solid backgrounds) */
+  shadow?: boolean;
   /** already formatted, e.g. "August 28, 2026" */
   date: string;
   /** already formatted, e.g. "51:02" */
   runtime: string;
+  /** band members, one per line (only on 'gallery') */
+  credits?: string[];
   /** colours sampled from the cover for this page shape; null before the cover is analysed */
   sample: BgSample | null;
 }
@@ -121,6 +135,8 @@ export interface BgSample {
   /** median colour of the cover's bottom rows / right columns */
   bottom: string;
   right: string;
+  /** average colour of the top strip of the cover-filled page (the header of 'gallery') */
+  top?: string;
 }
 
 /** Overlays every poster can carry (badge, sticker, texture). */

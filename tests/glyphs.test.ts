@@ -34,7 +34,7 @@ describe('findMissingGlyphs', () => {
   it('ignores whitespace and lists each character once', () => {
     const m = testFonts();
     const l = buildLayout(m, album('東 東 京', '京'), DEFAULT_DESIGN, undefined, null);
-    expect(findMissingGlyphs(l, m)).toEqual(['京', '東']);
+    expect(findMissingGlyphs(l, m)).toEqual(['東', '京']);
   });
 
   it('works with any glyph checker', () => {

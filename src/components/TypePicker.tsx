@@ -19,7 +19,7 @@ export function TypePicker({ design, cover, bgSample, onPick }: Props) {
   const palette = cover?.palette.length ? cover.palette : NEUTRAL_PALETTE;
   const image = cover ? `url("${cover.url}")` : `linear-gradient(135deg, ${palette[1]}, ${palette[2]})`;
   const fillOf = (background: SfType['id']) =>
-    sfBackdrop({ background, darken: design.sfDarken, sample: bgSample }, palette, 5, 7).fill;
+    sfBackdrop({ background, darken: design.sfDarken, sample: bgSample, bgColor: design.sfBgColor }, palette, 5, 7).fill;
   return (
     <div className="panel type-panel">
       <h3>Poster type</h3>

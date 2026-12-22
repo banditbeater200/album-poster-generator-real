@@ -6,6 +6,7 @@ import type { Metrics } from './fonts';
 import type { BgSample, Layout } from './layout';
 import { textureDef, textureOpacity } from './textures';
 import { layoutWith } from './layouts';
+import { GALLERY_DETAIL_FACE } from './layouts/gallery';
 import type { AlbumData, Design } from './model';
 import type { SpotifyCode } from './spotify';
 import { applyTitleOptions, exportFileName, formatDuration, formatLongDate, formatRuntime } from './text';
@@ -77,8 +78,13 @@ export function buildLayout(
       coverScale: pct(design.sfCoverSize, 50, 100),
       coverPos: (['top', 'middle', 'low'] as const).find((p) => p === design.sfCoverPos) ?? 'auto',
       swap: !!design.sfSwap,
+      head: design.sfHead === 'title' ? 'title' : 'equal',
+      bgColor: design.sfBgColor,
+      corner: design.sfCorners === 'round' ? 0.07 : design.sfCorners === 'soft' ? 0.03 : 0,
+      shadow: !!design.sfShadow,
       date: formatLongDate(album.releaseDate),
       runtime: totalRuntime(album),
+      credits: (album.credits ?? '').split('\n'),
       sample: extra.bgSample ?? null,
     },
     extras: {
@@ -119,6 +125,7 @@ export function requiredFaces(design: Design): string[] {
   const faces = facesOf(getFontPair(design.fontPairId));
   const tf = sfTitleFace(design);
   if (tf) faces.push(tf);
+  if (design.sfBackground === 'gallery') faces.push(GALLERY_DETAIL_FACE);
   if (design.advisory) faces.push(ADVISORY_FACES.big, ADVISORY_FACES.small);
   return Array.from(new Set(faces));
 }

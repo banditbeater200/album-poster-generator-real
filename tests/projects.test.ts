@@ -56,10 +56,10 @@ describe('ready-made styles', () => {
   it('has one per poster type, with unique ready: ids', async () => {
     const { READY_STYLES, isReadyStyle } = await import('../src/lib/styles');
     const ids = READY_STYLES.map((s) => s.id);
-    expect(ids).toEqual(['ready:spotify', 'ready:spotify-full', 'ready:spotify-fade', 'ready:spotify-solid']);
+    expect(ids).toEqual(['ready:spotify', 'ready:spotify-full', 'ready:spotify-fade', 'ready:spotify-solid', 'ready:spotify-gallery']);
     expect(ids.every(isReadyStyle)).toBe(true);
-    expect(READY_STYLES.map((s) => s.sfBackground)).toEqual(['blur', 'full', 'fade', 'solid']);
-    expect(READY_STYLES.map((s) => s.name)).toEqual(['Blurred cover', 'Full image', 'Fade', 'Solid colour']);
+    expect(READY_STYLES.map((s) => s.sfBackground)).toEqual(['blur', 'full', 'fade', 'solid', 'gallery']);
+    expect(READY_STYLES.map((s) => s.name)).toEqual(['Blurred cover', 'Full image', 'Fade', 'Solid colour', 'Gallery']);
   });
 
   it('changes the look but never the paper size or margins', async () => {

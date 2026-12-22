@@ -84,6 +84,7 @@ export function sampleBackground(p: Pixels, pageW: number, pageH: number): BgSam
     edge: medianColor(p, (x, y) => x < ring || y < ring || x >= p.width - ring || y >= p.height - ring),
     bottom: medianColor(p, (_x, y) => y >= p.height - band),
     right: medianColor(p, (x) => x >= p.width - band),
+    top: averageColor(p, { x: crop.x, y: crop.y, w: crop.w, h: crop.h * 0.13 }),
   };
 }
 
@@ -268,6 +269,33 @@ export async function rampImage(hex: string, dir: 'v' | 'h', frac: number): Prom
     }
   }
   ctx.putImageData(img, 0, 0);
+  return toBlob(c, 'image/png');
+}
+
+/** How far the shadow image reaches past the cover, as a fraction of the cover's side (see framed() in layouts/spotify.ts). */
+const SHADOW_PAD = 0.12;
+
+/** Alpha pixels of a soft black shadow of a square with rounded corners (corner = fraction of its side). */
+export function shadowPixels(n: number, corner: number): Uint8ClampedArray<ArrayBuffer> {
+  const side = n / (1 + 2 * SHADOW_PAD);
+  // the solid part is a little smaller, so the blur has faded out completely at the image's edge
+  const half = side * 0.485;
+  const r = Math.min(half, corner * side);
+  const data = new Uint8ClampedArray(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const dx = Math.max(0, Math.abs(x + 0.5 - n / 2) - (half - r));
+      const dy = Math.max(0, Math.abs(y + 0.5 - n / 2) - (half - r));
+      if (Math.hypot(dx, dy) <= r || (dx === 0 && dy <= r) || (dy === 0 && dx <= r)) data[(y * n + x) * 4 + 3] = 255;
+    }
+  }
+  return boxBlur({ width: n, height: n, data }, side * 0.035);
+}
+
+export async function shadowImage(corner: number): Promise<Blob> {
+  const n = 256;
+  const c = canvas(n, n);
+  c.getContext('2d')!.putImageData(new ImageData(shadowPixels(n, corner), n, n), 0, 0);
   return toBlob(c, 'image/png');
 }
 

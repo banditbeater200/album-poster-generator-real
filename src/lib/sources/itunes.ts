@@ -45,12 +45,14 @@ function toResult(c: ItunesCollection): SearchResult {
     year: c.releaseDate?.slice(0, 4),
     trackCount: c.trackCount,
     thumbUrl: c.artworkUrl100,
+    single: / - Single$/i.test(c.collectionName) || c.trackCount === 1,
   };
 }
 
 // NB: no "media=music". With it, Apple answers iPhone browsers with a redirect to the
-// Music app (musics://…), which the browser blocks. entity=album already limits to albums.
-export const itunesSearchUrl = (term: string) => `${BASE}/search?term=${encodeURIComponent(term)}&entity=album&limit=25`;
+// Music app (musics://…), which the browser blocks. entity=album already limits to albums (Apple counts singles as
+// albums too, and often returns mostly singles: hence the high limit, see SearchBox).
+export const itunesSearchUrl = (term: string) => `${BASE}/search?term=${encodeURIComponent(term)}&entity=album&limit=100`;
 
 export async function searchItunes(term: string, signal?: AbortSignal): Promise<SearchResult[]> {
   const url = itunesSearchUrl(term);
