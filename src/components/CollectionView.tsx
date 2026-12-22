@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { resolveSize } from '../config/sizes';
-import { getTemplate } from '../config/templates';
+import { getSfType } from '../config/sfTypes';
 import { type Project, projectName } from '../lib/projects';
 import type { SearchResult } from '../lib/sources/types';
 import type { StylePreset } from '../lib/styles';
 import { TOKEN_URL } from '../lib/sync';
+import { ConnectAnother } from './ConnectDevice';
 import { SearchBox } from './SearchBox';
 import { StyleOptions } from './StyleOptions';
 
@@ -12,7 +13,7 @@ import { StyleOptions } from './StyleOptions';
 export interface SyncInfo {
   login: string;
   lastSync: number | null;
-  on: Record<string, number>;
+  token: string;
 }
 
 interface Props {
@@ -38,7 +39,6 @@ interface Props {
   onConnect: (token: string) => void;
   onSyncNow: () => void;
   onDisconnect: () => void;
-  onSetSync: (ids: string[], on: boolean) => void;
 }
 
 /** "Same as the poster that's open" when adding albums */
@@ -73,8 +73,6 @@ export function CollectionView(props: Props) {
       return n;
     });
   const loading = projects.some((p) => status[p.id] === 'Loading…');
-  const isSynced = (id: string) => !!sync && id in sync.on;
-  const syncedCount = projects.filter((p) => isSynced(p.id)).length;
 
   return (
     <div className="collection">
@@ -113,7 +111,6 @@ export function CollectionView(props: Props) {
           {projects.map((p) => {
             const size = resolveSize(p.design.sizeId, p.design.customWidthCm, p.design.customHeightCm);
             const st = status[p.id];
-            const synced = isSynced(p.id);
             return (
               <li key={p.id} className={p.id === currentId ? 'current' : ''}>
                 <input
@@ -126,23 +123,10 @@ export function CollectionView(props: Props) {
                 <span className="r-text">
                   <strong>{projectName(p)}</strong>
                   <span>
-                    {size.label} · {getTemplate(p.design.templateId).label}
+                    {size.label} · {getSfType(p.design.sfBackground).label}
                     {p.id === currentId ? ' · open now' : ''}
                   </span>
                   {st && <span className={st === 'Loading…' ? 'notice' : 'error'}>{st}</span>}
-                  {sync && (
-                    <button
-                      type="button"
-                      className={`sync-pill${synced ? ' on' : ''}`}
-                      aria-pressed={synced}
-                      aria-label={`Sync ${projectName(p)} with GitHub`}
-                      title={synced ? 'Synced with your other computers. Tap to keep it only here.' : 'Only on this computer. Tap to sync it.'}
-                      disabled={!!syncBusy}
-                      onClick={() => props.onSetSync([p.id], !synced)}
-                    >
-                      {synced ? '✓ Synced' : '☁ Sync this'}
-                    </button>
-                  )}
                 </span>
                 <button type="button" onClick={() => props.onOpen(p.id)} disabled={st === 'Loading…'}>
                   Open
@@ -183,28 +167,16 @@ export function CollectionView(props: Props) {
             </button>
           </div>
           <p className="muted small">
-            Ready-made styles change only the look, never the paper size. To save your own, open a poster and go to Design →
-            Styles.
+            The poster types change only the look, never the paper size. To save your own, open a poster and go to Design →
+            Saved styles.
           </p>
-
-          {sync && (
-            <div className="row sync-row">
-              <button type="button" disabled={!ids.length || !!syncBusy} onClick={() => props.onSetSync(ids, true)}>
-                ☁ Sync selected
-              </button>
-              <button type="button" disabled={!ids.length || !!syncBusy} onClick={() => props.onSetSync(ids, false)}>
-                Keep selected only here
-              </button>
-            </div>
-          )}
 
           <button
             type="button"
             className="danger"
             disabled={!ids.length}
             onClick={() => {
-              const syncedSel = ids.filter(isSynced).length;
-              const also = syncedSel ? `\n\n${syncedSel} of them ${syncedSel === 1 ? 'is' : 'are'} synced, so ${syncedSel === 1 ? 'it' : 'they'} will be deleted on your other computers too.` : '';
+              const also = sync ? `\n\n${ids.length === 1 ? 'It' : 'They'} will be deleted on your other devices too.` : '';
               if (confirm(`Delete ${ids.length} poster${ids.length === 1 ? '' : 's'}? This can’t be undone.${also}`)) {
                 props.onDelete(ids);
                 setSelected(new Set());
@@ -217,12 +189,11 @@ export function CollectionView(props: Props) {
       )}
 
       <section className="card sync-card">
-        <h3>Sync between computers</h3>
+        <h3>Sync between your devices</h3>
         {!sync ? (
           <>
             <p className="muted small">
-              Choose which posters to keep on your GitHub account, so they show up on your other computers too. All other posters stay
-              only on this computer. It’s free.
+              Keep all your posters on your GitHub account, so every poster shows up on your other computers and phone too. It’s free.
             </p>
             <ol className="sync-steps small">
               <li>
@@ -237,8 +208,12 @@ export function CollectionView(props: Props) {
               <li>
                 Tap <b>Generate token</b> at the bottom, then copy the key. It starts with <code>ghp_</code>.
               </li>
-              <li>Paste it below and tap Connect. Do this once on each computer.</li>
+              <li>Paste it below and tap Connect.</li>
             </ol>
+            <p className="small">
+              Already connected on another device? There, tap <b>Connect another device</b> in My posters and scan the code with this
+              one. You don’t need a new key.
+            </p>
             <form
               className="row"
               onSubmit={(e) => {
@@ -268,7 +243,7 @@ export function CollectionView(props: Props) {
         ) : (
           <>
             <p>
-              Connected to GitHub as <b>{sync.login}</b>. {syncedCount} of {projects.length} poster{projects.length === 1 ? '' : 's'} synced.
+              Connected to GitHub as <b>{sync.login}</b>. All your posters sync by themselves.
               <br />
               <span className="muted small">Last synced: {ago(sync.lastSync)}</span>
             </p>
@@ -280,17 +255,17 @@ export function CollectionView(props: Props) {
                 type="button"
                 disabled={!!syncBusy}
                 onClick={() => {
-                  if (confirm('Disconnect from GitHub on this computer?\n\nAll your posters stay here, and the synced copies stay on GitHub. You can connect again any time.'))
+                  if (confirm('Disconnect from GitHub on this device?\n\nAll your posters stay here, and the synced copies stay on GitHub. You can connect again any time.'))
                     props.onDisconnect();
                 }}
               >
                 Disconnect
               </button>
             </div>
+            <ConnectAnother token={sync.token} />
             <p className="muted small">
-              Tap <b>☁ Sync this</b> under a poster to sync it (tap <b>✓ Synced</b> to stop), or select several and use <b>☁ Sync selected</b>. Syncing also
-              happens each time you open My posters. If a poster was changed on two computers, the latest change wins. Switching sync
-              off keeps the poster on every computer but stops updating it. Deleting a synced poster deletes it everywhere.
+              This happens every time you open the site and a few seconds after each change, on every device you connected. If a
+              poster was changed on two devices, the latest change wins. Deleting a poster deletes it on all of them.
             </p>
           </>
         )}

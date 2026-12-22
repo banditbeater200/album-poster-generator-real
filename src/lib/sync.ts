@@ -2,12 +2,11 @@ import { base64ToBytes, bytesToBase64, type BackupCover, type BackupSticker } fr
 import { type KeyValue, normalizeProject, type Project, projectName } from './projects';
 
 /**
- * Sync between computers through the user's own GitHub account.
+ * Sync between devices through the user's own GitHub account.
  *
- * Posters the user switches sync on for are kept in one secret gist ("Album Poster Generator
- * sync"): an index.json listing them, plus one poster-<id>.json per poster. Everything else stays
- * only on the device. The newest edit of a poster wins. Turning sync off or deleting a synced
- * poster is written to the index, so the other computers follow at their next sync.
+ * Every saved poster is kept in one secret gist ("Album Poster Generator sync"): an index.json
+ * listing them, plus one poster-<id>.json per poster. The newest edit of a poster wins. Deleting a
+ * poster is written to the index, so the other devices delete it at their next sync.
  */
 
 export const SYNC_KEY = 'apg:sync:v1';
@@ -19,7 +18,7 @@ const API = 'https://api.github.com';
 /** Where to make a GitHub key that can only read and write gists. */
 export const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Album%20poster%20sync';
 
-/** A removal made on one computer: deleted, or only taken out of sync (kept on each computer). */
+/** A removal made on one device. deleted: false comes from older versions, which could switch sync off per poster. */
 export interface Removal {
   at: number;
   deleted: boolean;
@@ -30,7 +29,7 @@ export interface SyncState {
   token: string;
   login: string;
   gistId: string;
-  /** posters synced from this device: id → when sync was switched on here */
+  /** posters this device syncs (all of them, see syncAll): id → when it was added */
   on: Record<string, number>;
   /** removals made here, sent at the next sync */
   pending: Record<string, Removal>;
@@ -77,26 +76,24 @@ export function writeSync(kv: KeyValue & { removeItem?(key: string): void }, s: 
   else kv.setItem(SYNC_KEY, 'null');
 }
 
-/** Switch sync on or off for some posters on this device. Turning it off is sent at the next sync. */
-export function setSyncOn(s: SyncState, ids: string[], on: boolean, now = Date.now()): SyncState {
+/** Every poster on this device takes part in sync: adds the ones that don't yet. */
+export function syncAll(s: SyncState, local: Project[], now = Date.now()): SyncState {
   const next = { ...s, on: { ...s.on }, pending: { ...s.pending } };
-  for (const id of ids) {
-    if (on) {
-      next.on[id] = now;
-      delete next.pending[id];
-    } else if (id in next.on) {
-      delete next.on[id];
-      next.pending[id] = { at: now, deleted: false };
-    }
+  // later than the last sync, so planSync can tell it is new here
+  const at = Math.max(now, (s.lastSync ?? 0) + 1);
+  for (const p of local) {
+    // left over from when sync could be switched off for one poster
+    if (next.pending[p.id] && !next.pending[p.id].deleted) delete next.pending[p.id];
+    if (!(p.id in next.on) && !next.pending[p.id]) next.on[p.id] = at;
   }
   return next;
 }
 
-/** Posters deleted on this device: synced ones are deleted on the other computers too. */
+/** Posters deleted on this device: they are deleted on the other devices too. */
 export function markDeleted(s: SyncState, ids: string[], now = Date.now()): SyncState {
   const next = { ...s, on: { ...s.on }, pending: { ...s.pending } };
   for (const id of ids) {
-    if (id in next.on || id in next.pending) next.pending[id] = { at: now, deleted: true };
+    next.pending[id] = { at: now, deleted: true };
     delete next.on[id];
   }
   return next;
@@ -109,8 +106,6 @@ export interface SyncPlan {
   pull: string[];
   /** deleted on another computer */
   deleteLocal: string[];
-  /** taken out of sync on another computer: keep here, stop syncing */
-  unsync: string[];
   /** poster files to remove from the gist */
   dropFiles: string[];
   /** the index after this sync (pushes included) */
@@ -120,7 +115,7 @@ export interface SyncPlan {
 /** Decides what to send, take and remove. Pure, so it can be tested without GitHub. */
 export function planSync(local: Project[], s: SyncState, cloud: CloudIndex): SyncPlan {
   const index: CloudIndex = { ...cloud, posters: { ...cloud.posters }, removed: { ...cloud.removed } };
-  const plan: SyncPlan = { push: [], pull: [], deleteLocal: [], unsync: [], dropFiles: [], index };
+  const plan: SyncPlan = { push: [], pull: [], deleteLocal: [], dropFiles: [], index };
   const byId = new Map(local.map((p) => [p.id, p]));
   const done = new Set<string>();
 
@@ -141,15 +136,14 @@ export function planSync(local: Project[], s: SyncState, cloud: CloudIndex): Syn
     if (!p) continue;
     done.add(id);
     const removed = index.removed[id];
-    // Switched on here since the last sync: the user means it, even if it was removed elsewhere.
-    // (Compares two times from this computer's clock only, so clocks that differ can't confuse it.)
-    const switchedOnNow = onAt > (s.lastSync ?? 0);
-    if (removed && !switchedOnNow) {
-      // removed on another computer
-      if (removed.deleted && p.updatedAt <= removed.at) plan.deleteLocal.push(id);
-      else plan.unsync.push(id);
+    // Added here since the last sync (a new, restored or reconnected copy): never delete it.
+    // (Compares two times from this device's clock only, so clocks that differ can't confuse it.)
+    const isNew = onAt > (s.lastSync ?? 0);
+    if (removed?.deleted && !isNew && p.updatedAt <= removed.at) {
+      plan.deleteLocal.push(id);
       continue;
     }
+    // edited here after it was deleted elsewhere: the edit wins and it is sent again
     if (removed) delete index.removed[id];
     const c = index.posters[id];
     if (!c || p.updatedAt > c.updatedAt) {
@@ -219,8 +213,15 @@ interface GistFile {
 }
 interface Gist {
   id: string;
+  /** more files than GitHub lists in one answer */
+  truncated?: boolean;
   description: string | null;
   files: Record<string, GistFile | null>;
+}
+
+/** The GitHub account a key belongs to. */
+export async function keyOwner(f: Fetch, token: string): Promise<string> {
+  return (await gh<{ login: string }>(f, token, '/user')).login;
 }
 
 /** Checks the key, then finds this site's gist on the account, or makes a new secret one. */
@@ -228,7 +229,7 @@ export async function connect(f: Fetch, rawToken: string): Promise<SyncState> {
   const token = rawToken.trim();
   if (!token) throw new SyncError('Paste the key first.');
   if (/\s/.test(token)) throw new SyncError('That doesn’t look like a GitHub key. Copy it again, without spaces.');
-  const user = await gh<{ login: string }>(f, token, '/user');
+  const login = await keyOwner(f, token);
   let gistId: string | null = null;
   for (let page = 1; page <= 30 && !gistId; page++) {
     const list = await gh<Gist[]>(f, token, `/gists?per_page=100&page=${page}`);
@@ -242,7 +243,7 @@ export async function connect(f: Fetch, rawToken: string): Promise<SyncState> {
     });
     gistId = made.id;
   }
-  return { token, login: user.login, gistId, on: {}, pending: {}, lastSync: null };
+  return { token, login, gistId, on: {}, pending: {}, lastSync: null };
 }
 
 async function fileText(f: Fetch, file: GistFile): Promise<string> {
@@ -310,14 +311,14 @@ export interface SyncResult {
   state: SyncState;
   pulled: CloudPoster[];
   deleteLocal: string[];
-  unsync: string[];
   sent: number;
-  /** posters that couldn't be sent, with the reason */
+  /** posters that couldn't be sent or taken, with the reason */
   failed: { name: string; reason: string }[];
 }
 
 /** One full sync: read the gist, send and take posters, then write the new index. */
-export async function runSync(s: SyncState, local: Project[], deps: SyncDeps): Promise<SyncResult> {
+export async function runSync(state: SyncState, local: Project[], deps: SyncDeps): Promise<SyncResult> {
+  const s = syncAll(state, local);
   const f = deps.fetch;
   deps.progress?.('Checking GitHub…');
   const gist = await gh<Gist>(f, s.token, `/gists/${s.gistId}`);
@@ -334,10 +335,15 @@ export async function runSync(s: SyncState, local: Project[], deps: SyncDeps): P
     deps.progress?.(`Getting poster ${i + 1} of ${plan.pull.length}…`);
     const file = files[posterFile(id)];
     if (!file) {
-      delete plan.index.posters[id]; // listed but missing: drop the entry
+      if (!gist.truncated) delete plan.index.posters[id]; // listed but missing: drop the entry
       continue;
     }
-    pulled.push(decodePoster(await fileText(f, file)));
+    try {
+      pulled.push(decodePoster(await fileText(f, file)));
+    } catch (e) {
+      // one bad file must not stop the rest; it is tried again next time
+      failed.push({ name: cloud.posters[id]?.name ?? 'A poster', reason: e instanceof SyncError ? e.message : 'Its synced copy is damaged.' });
+    }
   }
 
   // send, one poster per request so one big cover can't sink the rest
@@ -365,13 +371,12 @@ export async function runSync(s: SyncState, local: Project[], deps: SyncDeps): P
   const now = Date.now();
   const on = { ...s.on };
   for (const p of pulled) on[p.project.id] = on[p.project.id] ?? now;
-  for (const id of [...plan.deleteLocal, ...plan.unsync]) delete on[id];
-  // a failed send stays switched on and is tried again next time
+  for (const id of plan.deleteLocal) delete on[id];
+  // a failed send is tried again next time
   return {
     state: { ...s, on, pending: {}, lastSync: now },
     pulled,
     deleteLocal: plan.deleteLocal,
-    unsync: plan.unsync,
     sent,
     failed,
   };

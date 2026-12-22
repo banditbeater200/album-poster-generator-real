@@ -1,19 +1,15 @@
 import { FONT_PAIRS } from '../config/fonts';
-import { getLayout, LAYOUTS } from '../config/layouts';
 import { CUSTOM_LIMITS_CM, CUSTOM_SIZE_ID, SIZE_PRESETS } from '../config/sizes';
-import { TEMPLATES } from '../config/templates';
 import type { Cover } from '../lib/cover';
 import { dpiLevel, effectiveDpi } from '../lib/dpi';
 import type { Layout } from '../lib/layout';
 import type { Design } from '../lib/model';
 import { NEUTRAL_PALETTE } from '../lib/poster';
-import { LayoutThumb } from './LayoutThumb';
 import { Switch } from './Switch';
 import { NumberField } from './NumberField';
 import { StickerPanel } from './StickerPanel';
 import { TexturePanel } from './TexturePanel';
 import '../extras.css';
-import '../layouts.css';
 import '../spotify-style.css';
 
 interface Props {
@@ -47,13 +43,6 @@ export function DpiBadge({ cover, layout }: { cover: Cover | null; layout: Layou
     </div>
   );
 }
-
-const SF_BACKGROUNDS: [Design['sfBackground'], string][] = [
-  ['blur', 'Blurred cover'],
-  ['full', 'Full image'],
-  ['fade', 'Fade'],
-  ['solid', 'Solid colour'],
-];
 
 const SF_COLOR_ROWS: [keyof Design & ('sfTitleColor' | 'sfDetailColor' | 'sfTrackColor' | 'sfBarsColor'), string, 'title' | 'detail' | 'track' | 'bars'][] = [
   ['sfTitleColor', 'Title', 'title'],
@@ -163,37 +152,10 @@ export function DesignPanel({
   onStickerRemove,
 }: Props) {
   const palette = cover?.palette ?? NEUTRAL_PALETTE;
-  const current = getLayout(design.layoutId);
   return (
     <div className="panel">
-      <h3>Layout</h3>
-      <div className="layout-tiles" role="group" aria-label="Poster layout">
-        {LAYOUTS.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className={`layout-tile ${current.id === l.id ? 'on' : ''}`}
-            aria-pressed={current.id === l.id}
-            onClick={() => onDesign({ layoutId: l.id })}
-          >
-            <LayoutThumb id={l.id} />
-            {l.label}
-          </button>
-        ))}
-      </div>
-      <p className="layout-desc">{current.description}</p>
-
-      {current.id === 'spotify' && (
         <div className="sf-box">
-          <h3>Spotify style</h3>
-          <span className="sf-sub">Background</span>
-          <div className="seg" role="group" aria-label="Background">
-            {SF_BACKGROUNDS.map(([id, label]) => (
-              <button key={id} type="button" className={design.sfBackground === id ? 'on' : ''} aria-pressed={design.sfBackground === id} onClick={() => onDesign({ sfBackground: id })}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <h3>Adjust</h3>
           <label className="extras-range sf-range">
             <span>
               Darken background <output>{design.sfDarken} %</output>
@@ -287,28 +249,6 @@ export function DesignPanel({
             />
           ))}
         </div>
-      )}
-
-      <h3>Template</h3>
-      <div className="tiles">
-        {TEMPLATES.map((t) => {
-          const c = t.colors(palette);
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className={`tile ${design.templateId === t.id ? 'on' : ''}`}
-              aria-pressed={design.templateId === t.id}
-              onClick={() => onDesign({ templateId: t.id })}
-            >
-              <span className="tile-swatch" style={{ background: c.background, color: c.text }}>
-                Aa
-              </span>
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
 
       <h3>Fonts</h3>
       <div className="fonts">

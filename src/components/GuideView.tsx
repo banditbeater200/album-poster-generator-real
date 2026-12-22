@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
           <B>MusicBrainz only</B> under the search box.
         </li>
         <li>
-          Under <B>Design</B>, pick a template, a font and a size.
+          Under <B>Design</B>, pick a poster type, a font and a size.
         </li>
         <li>
           Check the coloured box under the poster (the <em>DPI</em> check). Green or yellow is fine to print.
@@ -40,7 +40,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'spotify',
-    title: 'Spotify-style posters, step by step',
+    title: 'Make a poster, step by step',
     body: (
       <>
         <p>
@@ -54,11 +54,8 @@ const SECTIONS: Section[] = [
             Search for the album and tap it (or open a poster from <B>My posters</B>).
           </li>
           <li>
-            Open the <B>Design</B> tab and, under <em>Layout</em>, tap <B>Spotify style</B>. A new{' '}
-            <em>Spotify style</em> box appears right under the layouts.
-          </li>
-          <li>
-            Pick a <strong>Background</strong> (see below). <B>Blurred cover</B> is a safe start for any album.
+            Open the <B>Design</B> tab. At the top, under <em>Poster type</em>, tap one of the four pictures (see below).{' '}
+            <B>Blurred cover</B> is a safe start for any album. You can switch any time: your other settings stay.
           </li>
           <li>
             Leave <strong>Text colours</strong> on <B>Auto</B>, or tap one of the five cover colours next to Title,
@@ -68,14 +65,14 @@ const SECTIONS: Section[] = [
             Pick a font. <em>Montserrat — geometric</em> gives the classic look.
           </li>
           <li>
-            Check the DPI box under the poster. If it’s yellow or red, press <B>✨ Upscale with AI</B> at the top of
-            the Design tab.
+            Check the DPI box under the poster. If it’s yellow or red, press <B>✨ Upscale with AI</B> near the top
+            of the Design tab.
           </li>
           <li>
             Download the PDF in <B>Export</B>.
           </li>
         </ol>
-        <h4>Background: which one to use</h4>
+        <h4>Poster type: which one to use</h4>
         <ul>
           <li>
             <B>Blurred cover</B>: the cover on top, with a soft blurred copy of itself filling the rest. Works for every
@@ -130,7 +127,7 @@ const SECTIONS: Section[] = [
             <B>Reset arrange &amp; text</B> puts all of these back to normal.
           </li>
           <li>
-            Like your look? Save it in <em>Styles</em> at the top of Design. All of these settings are saved with it.
+            Like your look? Save it in <em>Saved styles</em> near the top of Design. All of these settings are saved with it.
           </li>
         </ul>
         <h4>Text colours</h4>
@@ -165,11 +162,11 @@ const SECTIONS: Section[] = [
         </ul>
         <h4>Turn parts on or off</h4>
         <p>
-          In the Spotify style box, under <em>Show</em>, each part has its own switch: <B>Tracklist</B>, <B>Artist</B>,{' '}
+          In the <em>Adjust</em> box, under <em>Show</em>, each part has its own switch: <B>Tracklist</B>, <B>Artist</B>,{' '}
           <B>Release date</B>, <B>Running time</B>, <B>Spotify logo &amp; bars</B> and <B>Colour blocks</B>. Switch
           off what you don’t want; the rest moves to fill the space neatly.
         </p>
-        <h4>Extras (at the bottom of the Design tab, work with every layout)</h4>
+        <h4>Extras (at the bottom of the Design tab, work with every type)</h4>
         <ul>
           <li>
             <strong>Parental Advisory badge</strong>: switch it on for explicit albums and pick <B>Top left</B>, <B>Top right</B>,{' '}
@@ -199,7 +196,7 @@ const SECTIONS: Section[] = [
             in <B>Edit</B>.
           </li>
           <li>
-            Making a set? Save the look in <em>Styles</em> (top of the Design tab) and apply it to other posters in{' '}
+            Making a set? Save the look in <em>Saved styles</em> (near the top of the Design tab) and apply it to other posters in{' '}
             <B>My posters</B>.
           </li>
         </ul>
@@ -213,7 +210,7 @@ const SECTIONS: Section[] = [
       <>
         <h4>✨ Upscale with AI (make the cover sharper)</h4>
         <p>
-          At the top of the Design tab. If the cover is too small for the poster size, press{' '}
+          Near the top of the Design tab. If the cover is too small for the poster size, press{' '}
           <B>✨ Upscale with AI</B>. A free AI on your own device makes the image up to 4 times bigger and adds real
           detail, so the DPI check goes up (often from red to green).
         </p>
@@ -224,18 +221,10 @@ const SECTIONS: Section[] = [
           <li>The sharper cover is saved with the poster and used in every PDF, PNG and ZIP.</li>
           <li>If the cover is already big enough it says “Not needed”.</li>
         </ul>
-        <h4>Layout</h4>
+        <h4>Poster type</h4>
         <p>
-          How the poster is arranged: classic cover-on-top, cover edge to edge, cover as the whole background, giant
-          title, vinyl record, centred, gallery frame, tracklist first, and more. Each tile shows a small sketch of the
-          layout. Every layout works at every size and never lets text run off the poster.
-        </p>
-        <h4>Template (colours)</h4>
-        <p>
-          16 colour schemes: Light, Dark, Pure white, Cream, Sand, Blush, Sage, Terracotta, Charcoal, Navy, Forest,
-          Midnight, and four that take their colours from the cover: <strong>Colour-match</strong>,{' '}
-          <strong>Colour-match pale</strong>, <strong>Colour-match deep</strong> and <strong>Duotone</strong>. The text
-          colour is always chosen so it stays readable.
+          Four small pictures made from your own cover: <B>Blurred cover</B>, <B>Full image</B>, <B>Fade</B> and{' '}
+          <B>Solid colour</B>. Tap one to switch; your fonts, colours and sizes stay the same.
         </p>
         <h4>Fonts</h4>
         <p>
@@ -244,7 +233,7 @@ const SECTIONS: Section[] = [
         </p>
         <h4>Size</h4>
         <p>
-          30×40, 50×70, 70×100 cm, A4, A3, A2, or <em>Custom size…</em> (width and height in cm, 10 to 200). The layout
+          30×40, 50×70, 70×100 cm, A4, A3, A2, or <em>Custom size…</em> (width and height in cm, 10 to 200). The poster
           adapts to any size, and the tracklist never runs off the poster: it gets smaller or splits into columns.
         </p>
         <h4>The DPI check (sharpness)</h4>
@@ -274,13 +263,11 @@ const SECTIONS: Section[] = [
             <strong>Show guides</strong> draws the cut line, bleed and safe area on the preview only. They are never printed.
           </li>
         </ul>
-        <h4>Styles</h4>
+        <h4>Saved styles</h4>
         <p>
-          The <B>Styles</B> box is at the top of Design. Choose a ready-made style (for example <em>Spotify style — full
-          image</em>) and tap <B>Use</B>. Ready-made styles change only the look, never the paper size. To save your own,
-          type a name (for example <em>Living room</em>) and tap <B>Save</B>: that keeps the layout, colours, fonts, size,
-          margins and title options. Your saved styles then appear in every style list, so you can also apply one to many
-          posters at once in <B>My posters</B>.
+          To keep a look you like, type a name in <B>Saved styles</B> (for example <em>Living room</em>) and tap <B>Save</B>:
+          that keeps the poster type, colours, fonts, size, margins and title options. Your saved styles then appear in every
+          style list, so you can also apply one to many posters at once in <B>My posters</B>.
         </p>
       </>
     ),
@@ -372,7 +359,7 @@ const SECTIONS: Section[] = [
             (you can cancel).
           </li>
           <li>
-            <B>Apply style</B>: give all ticked posters a saved series style.
+            <B>Apply style</B>: give all ticked posters a poster type or one of your saved styles.
           </li>
           <li>
             <B>Delete selected</B>: removes them from this device (asks first).
@@ -380,7 +367,9 @@ const SECTIONS: Section[] = [
         </ul>
         <h4>Backup and other devices</h4>
         <p>
-          Posters are saved in this browser on this device only, so a poster made on your phone isn’t on your computer.
+          Posters are saved in this browser. To see them on your other devices too, connect GitHub under{' '}
+          <B>Sync between your devices</B> in My posters. For every other device, tap <B>Connect another device</B> there and scan the code with its camera. After
+          that everything syncs by itself.
           To move or keep them safe: <B>Save backup file</B> on one device, then <B>Load backup file</B> on the other.
           Clearing your browser data deletes saved posters, so save a backup now and then.
         </p>

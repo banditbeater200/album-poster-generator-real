@@ -4,7 +4,6 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { ALL_FACES, DEFAULT_FONT_PAIR_ID, FONT_PAIRS, facesOf } from '../src/config/fonts';
-import { MIN_MUTED_CONTRAST, MIN_TEXT_CONTRAST, TEMPLATES } from '../src/config/templates';
 import { contrastRatio, ensureContrast, mutedText } from '../src/lib/color';
 import { renderPdf } from '../src/lib/export/pdf';
 import { findMissingGlyphs } from '../src/lib/glyphs';
@@ -47,51 +46,7 @@ const PALETTES: string[][] = [
   ...Array.from({ length: 24 }, () => Array.from({ length: 1 + Math.floor(rand() * 6) }, hex)),
 ];
 
-describe('colour schemes', () => {
-  it('has about 14 schemes with unique ids, keeping the originals', () => {
-    const ids = TEMPLATES.map((t) => t.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThanOrEqual(14);
-    for (const id of ['light', 'dark', 'colour', 'white']) expect(ids).toContain(id);
-  });
-
-  it('keeps the original fixed colours exactly', () => {
-    const get = (id: string) => TEMPLATES.find((t) => t.id === id)!.colors([]);
-    expect(get('light')).toMatchObject({ background: '#F4F1EA', text: '#1B1B1B' });
-    expect(get('dark')).toMatchObject({ background: '#111111', text: '#EDEAE3' });
-    expect(get('white')).toMatchObject({ background: '#FFFFFF', text: '#000000' });
-  });
-
-  it(`tests ${PALETTES.length} palettes`, () => expect(PALETTES.length).toBeGreaterThanOrEqual(30));
-
-  for (const t of TEMPLATES) {
-    it(`${t.id}: text ≥ ${MIN_TEXT_CONTRAST} and muted ≥ ${MIN_MUTED_CONTRAST} for every palette`, () => {
-      for (const p of PALETTES) {
-        const c = t.colors(p);
-        for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9a-f]{6}$/i);
-        const where = `${t.id} ${JSON.stringify(p)} → ${JSON.stringify(c)}`;
-        expect(contrastRatio(c.text, c.background), where).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
-        expect(contrastRatio(c.muted, c.background), where).toBeGreaterThanOrEqual(MIN_MUTED_CONTRAST);
-      }
-    });
-  }
-
-  it('palette-driven schemes follow the cover colours', () => {
-    const red = ['#c0392b', '#222222'];
-    const blue = ['#2950c0', '#222222'];
-    for (const id of ['colour-pale', 'colour-deep', 'duotone']) {
-      const t = TEMPLATES.find((x) => x.id === id)!;
-      expect(t.colors(red).background).not.toBe(t.colors(blue).background === t.colors(red).background ? '' : t.colors(blue).background);
-    }
-    const pale = TEMPLATES.find((x) => x.id === 'colour-pale')!.colors(red);
-    const deep = TEMPLATES.find((x) => x.id === 'colour-deep')!.colors(red);
-    expect(contrastRatio(pale.background, '#FFFFFF')).toBeLessThan(1.4);
-    expect(contrastRatio(deep.background, '#000000')).toBeLessThan(2);
-    const duo = TEMPLATES.find((x) => x.id === 'duotone')!.colors(['#f2d0a4', '#1d3557', '#e63946']);
-    expect(duo.background).toBe('#1d3557');
-    expect(duo.text).toBe('#f2d0a4');
-  });
-
+describe('contrast helpers', () => {
   it('ensureContrast leaves good colours alone and fixes bad ones', () => {
     expect(ensureContrast('#000000', '#ffffff')).toBe('#000000');
     for (const bg of ['#767676', '#777777', '#808080', '#ff0000', '#39ff14']) {

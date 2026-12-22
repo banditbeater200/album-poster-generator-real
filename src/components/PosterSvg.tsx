@@ -17,6 +17,9 @@ interface Props {
   maxVh?: number;
 }
 
+/** Gradient stops for the same soft fade as rampImage() in src/lib/spotifyBackground.ts. */
+const SMOOTHSTEP = Array.from({ length: 13 }, (_, i) => i / 12).map((t) => [t, t * t * (3 - 2 * t)] as const);
+
 /** Live preview: draws the layout's primitives as SVG in millimetre units. */
 export function PosterSvg({ layout, coverUrl, showGuides, className, images, maxVh }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -86,10 +89,28 @@ export function PosterSvg({ layout, coverUrl, showGuides, className, images, max
             );
           case 'bgimage': {
             const img = images?.get(p.key);
+            // Fades are drawn directly (also while a 'Full image' extension is still being made):
+            // waiting for a picture would show the cover's hard edge for a moment on every change.
+            const fade = /^(ramp|sf-ext)-([vh]):(?:#[0-9a-fA-F]{6}:)?([\d.]+)$/.exec(p.key);
+            if (fade && (fade[1] === 'ramp' || !img)) {
+              const id = `fade-${uid}-${i}`;
+              return (
+                <g key={i}>
+                  <defs>
+                    <linearGradient id={id} x1="0" y1="0" x2={fade[2] === 'h' ? 1 : 0} y2={fade[2] === 'v' ? 1 : 0}>
+                      {SMOOTHSTEP.map(([t, a]) => (
+                        <stop key={t} offset={t * Number(fade[3])} stopColor={p.fill} stopOpacity={a} />
+                      ))}
+                    </linearGradient>
+                  </defs>
+                  <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={`url(#${id})`} opacity={p.opacity} />
+                </g>
+              );
+            }
             return img ? (
               <image key={i} href={img.url} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" opacity={p.opacity} />
             ) : (
-              <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} opacity={p.key.startsWith('ramp') ? 0 : p.opacity} />
+              <rect key={i} x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} opacity={p.opacity} />
             );
           }
           case 'path':

@@ -1,7 +1,5 @@
 import { DEFAULT_FONT_PAIR_ID } from '../config/fonts';
-import { DEFAULT_LAYOUT_ID } from '../config/layouts';
 import { DEFAULT_BLEED_MM, DEFAULT_SAFE_MM, DEFAULT_SIZE_ID } from '../config/sizes';
-import { DEFAULT_TEMPLATE_ID } from '../config/templates';
 
 export interface Track {
   title: string;
@@ -24,10 +22,11 @@ export interface AlbumData {
   spotifyUrl: string;
 }
 
+/**
+ * How a poster looks. Posters saved before the Spotify style became the only one may still carry
+ * layoutId / templateId in storage; nothing reads them.
+ */
 export interface Design {
-  /** poster arrangement, see src/config/layouts.ts */
-  layoutId: string;
-  templateId: string;
   fontPairId: string;
   sizeId: string;
   customWidthCm: number;
@@ -38,8 +37,8 @@ export interface Design {
   removeFeat: boolean;
   showDurations: boolean;
 
-  // Spotify style layout (layoutId 'spotify'), see src/lib/layouts/spotify.ts
-  /** what fills the page around/behind the cover */
+  // Spotify style, see src/lib/layouts/spotify.ts
+  /** the poster type: what fills the page around/behind the cover (src/config/sfTypes.ts) */
   sfBackground: 'blur' | 'full' | 'fade' | 'solid';
   /** 0–70 %: darkens the background behind the text */
   sfDarken: number;
@@ -73,7 +72,7 @@ export interface Design {
   /** tracklist on the right, title column on the left */
   sfSwap: boolean;
 
-  // Overlays (every layout)
+  // Overlays
   textureId: 'none' | 'paper' | 'grain' | 'grunge' | 'dust';
   /** 0–100 */
   textureStrength: number;
@@ -97,8 +96,6 @@ export interface AlbumRef {
 }
 
 export const DEFAULT_DESIGN: Design = {
-  layoutId: DEFAULT_LAYOUT_ID,
-  templateId: DEFAULT_TEMPLATE_ID,
   fontPairId: DEFAULT_FONT_PAIR_ID,
   sizeId: DEFAULT_SIZE_ID,
   customWidthCm: 50,

@@ -1,28 +1,14 @@
-import { getLayout } from '../../config/layouts';
 import type { Metrics } from '../fonts';
-import { classicParts, finishLayout, type Layout, type LayoutInput, type LayoutParts } from '../layout';
+import { finishLayout, type Layout, type LayoutInput } from '../layout';
 import { frame } from './common';
-import { DESIGNS } from './designs';
 import { advisoryBadge, placeAdvisory, stickerRect } from './extras';
 import { spotifyStyle } from './spotify';
 
-const ALL: Record<string, (typeof DESIGNS)[string]> = { ...DESIGNS, spotify: spotifyStyle };
-
-/** Lay the poster out with the design named by `input.layoutId` (classic when unknown), plus overlays. */
+/** Lay the poster out in the Spotify style (the only one), plus overlays. */
 export function layoutWith(m: Metrics, input: LayoutInput): Layout {
-  const id = getLayout(input.layoutId ?? 'classic').id;
-  const design = ALL[id];
-  let safe: number;
-  let parts: LayoutParts;
-  if (design) {
-    const f = frame(input);
-    safe = f.safe;
-    parts = design(m, input, f);
-  } else {
-    const c = classicParts(m, input);
-    safe = c.safe;
-    parts = c.parts;
-  }
+  const f = frame(input);
+  const safe = f.safe;
+  const parts = spotifyStyle(m, input, f);
   const ex = input.extras;
   if (!ex?.advisory && !ex?.sticker && !ex?.texture) return finishLayout(input, safe, parts);
 
