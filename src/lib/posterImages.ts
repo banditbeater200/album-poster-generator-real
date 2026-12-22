@@ -7,12 +7,13 @@
  *   'sf-ext-h:<frac>'         same, to the right of the cover on wide pages
  *   'ramp-v:#rrggbb:<frac>'   colour fading in top → bottom (PNG with alpha)
  *   'ramp-h:#rrggbb:<frac>'   colour fading in left → right (PNG with alpha)
+ *   'gallery-blur'            the lighter blur of the Gallery type (JPEG)
  *   'shadow:<corner>'         soft shadow behind the cover (PNG with alpha)
  *   'texture'                 the texture tile (from ExtraImages.texture)
  *   'sticker'                 the user's sticker (from ExtraImages.sticker)
  */
 import type { Layout } from './layout';
-import { blurredBackground, extensionImage, prepareCover, rampImage, shadowImage } from './spotifyBackground';
+import { blurredBackground, galleryBackground, extensionImage, prepareCover, rampImage, shadowImage } from './spotifyBackground';
 
 export interface PosterImage {
   bytes: Uint8Array;
@@ -115,12 +116,13 @@ export async function buildPosterImages(
         job = cached(blurs, `${id}|${key}|${(w / h).toFixed(3)}`, async () =>
           fromBlob(await extensionImage(await prepareCover(cover.bytes, cover.mime), ext[1] as 'v' | 'h', w, h, Number(ext[2]))), 12);
       }
-    } else if (key === 'sf-blur' && cover) {
+    } else if ((key === 'sf-blur' || key === 'gallery-blur') && cover) {
       let id = coverIds.get(cover.bytes);
       if (!id) coverIds.set(cover.bytes, (id = nextCoverId++));
       const w = p.w;
       const h = p.h;
-      job = cached(blurs, `${id}|${(w / h).toFixed(3)}`, async () => fromBlob(await blurredBackground(await prepareCover(cover.bytes, cover.mime), w, h)), 12);
+      const make = key === 'sf-blur' ? blurredBackground : galleryBackground;
+      job = cached(blurs, `${id}|${key}|${(w / h).toFixed(3)}`, async () => fromBlob(await make(await prepareCover(cover.bytes, cover.mime), w, h)), 12);
     }
     if (job) jobs.push(job.then((img) => void out.set(key, img), () => undefined));
   }
