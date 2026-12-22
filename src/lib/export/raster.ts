@@ -81,6 +81,11 @@ export function paintLayout(
         ctx.fillText(p.text, p.x, p.y);
         break;
       case 'cover':
+        ctx.save();
+        if (p.radius) {
+          ctx.beginPath();
+          ctx.clip(new Path2D(roundedRectPath(p.x, p.y, p.w, p.h, p.radius)));
+        }
         if (cover) {
           // centre-crop the image to the rect's aspect ratio (a square rect → centred square)
           const scale = Math.min(cover.width / p.w, cover.height / p.h);
@@ -91,12 +96,13 @@ export function paintLayout(
           ctx.fillStyle = p.fill;
           ctx.fillRect(p.x, p.y, p.w, p.h);
         }
+        ctx.restore();
         break;
       case 'bgimage': {
         const bmp = bitmaps.get(p.key);
         ctx.globalAlpha = p.opacity ?? 1;
         if (bmp) ctx.drawImage(bmp, p.x, p.y, p.w, p.h);
-        else if (!p.key.startsWith('ramp')) {
+        else if (!/^(ramp|shadow)/.test(p.key)) {
           ctx.fillStyle = p.fill;
           ctx.fillRect(p.x, p.y, p.w, p.h);
         }

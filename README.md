@@ -12,7 +12,8 @@ For personal use.
 - **Spotify-style posters:** cover art with a matching background, numbered tracklist (a second column is added and
   the text shrinks when needed, so it never overflows), artist and title, release date, running time, Spotify bars or
   a scannable code, and 5 colour blocks taken from the cover.
-- **Four poster types:** Blurred cover, Full image, Fade and Solid colour. Switch any time without losing other settings.
+- **Five poster types:** Blurred cover, Full image, Fade, Solid colour and Gallery. Switch any time without losing other settings.
+  Pick a background colour from the cover, round the cover's corners or add a soft shadow.
 - **Fonts:** 11 open-licence (OFL) pairs, embedded in the PDF.
 - **Everything is editable:** title, artist, tracks, date, length, label, genre. *Clean titles* removes
   “(Remastered 2011)” and “- Deluxe Edition”. *Remove “(feat. …)”* is separate.

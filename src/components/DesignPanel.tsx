@@ -3,7 +3,7 @@ import { CUSTOM_LIMITS_CM, CUSTOM_SIZE_ID, SIZE_PRESETS } from '../config/sizes'
 import type { Cover } from '../lib/cover';
 import { dpiLevel, effectiveDpi } from '../lib/dpi';
 import type { Layout } from '../lib/layout';
-import type { Design } from '../lib/model';
+import { DEFAULT_DESIGN, type Design } from '../lib/model';
 import { NEUTRAL_PALETTE } from '../lib/poster';
 import { Switch } from './Switch';
 import { NumberField } from './NumberField';
@@ -126,7 +126,16 @@ const SF_LAYOUT_RESET: Partial<Design> = {
   sfCoverSize: 100,
   sfCoverPos: 'auto',
   sfSwap: false,
+  sfHead: DEFAULT_DESIGN.sfHead,
+  sfCorners: 'square',
+  sfShadow: false,
 };
+
+const SF_CORNERS = [
+  ['square', 'Square'],
+  ['soft', 'Soft'],
+  ['round', 'Round'],
+] as const;
 
 function SfRange({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
@@ -152,10 +161,29 @@ export function DesignPanel({
   onStickerRemove,
 }: Props) {
   const palette = cover?.palette ?? NEUTRAL_PALETTE;
+  /** these types show the cover as a square; the others run it edge to edge */
+  const square = design.sfBackground === 'blur' || design.sfBackground === 'solid' || design.sfBackground === 'gallery';
+  /** Gallery has a fixed arrangement: the controls that move parts around do nothing there */
+  const gallery = design.sfBackground === 'gallery';
   return (
     <div className="panel">
         <div className="sf-box">
           <h3>Adjust</h3>
+          {design.sfBackground === 'full' ? (
+            <p className="muted small sf-hint">Pick another poster type to choose a background colour. Full image always uses the cover itself.</p>
+          ) : (
+            <ColorRow
+              label="Background"
+              value={design.sfBgColor}
+              palette={palette}
+              onChange={(v) => {
+                // a picked colour starts out undarkened, so it looks like the one that was tapped
+                const was = design.sfBgColor === 'auto';
+                const darken = v !== 'auto' && was && design.sfDarken === 25 ? 0 : v === 'auto' && !was && design.sfDarken === 0 ? 25 : design.sfDarken;
+                onDesign({ sfBgColor: v, sfDarken: darken });
+              }}
+            />
+          )}
           <label className="extras-range sf-range">
             <span>
               Darken background <output>{design.sfDarken} %</output>
@@ -164,6 +192,7 @@ export function DesignPanel({
           </label>
 
           <span className="sf-sub">Arrange</span>
+          {!gallery && (<>
           <SfRange label="Cover size" value={design.sfCoverSize} min={50} max={100} onChange={(v) => onDesign({ sfCoverSize: v })} />
           {design.sfCoverSize < 100 && (
             <div className="seg sf-seg-tight" role="group" aria-label="Cover position">
@@ -177,9 +206,34 @@ export function DesignPanel({
           {(design.sfBackground === 'full' || design.sfBackground === 'fade') && design.sfCoverSize < 100 && (
             <p className="muted small sf-hint">Cover size works with Blurred cover and Solid colour. Full image and Fade always fill the top.</p>
           )}
-          <Switch label="Tracklist on the right" checked={design.sfSwap} onChange={(v) => onDesign({ sfSwap: v })} />
+          </>)}
+          {square && (
+            <>
+              <div className="seg sf-seg-tight" role="group" aria-label="Cover corners">
+                {SF_CORNERS.map(([id, label]) => (
+                  <button key={id} type="button" className={design.sfCorners === id ? 'on' : ''} aria-pressed={design.sfCorners === id} onClick={() => onDesign({ sfCorners: id })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Switch label="Shadow behind the cover" checked={design.sfShadow} onChange={(v) => onDesign({ sfShadow: v })} />
+            </>
+          )}
+          {!gallery && <Switch label="Tracklist on the right" checked={design.sfSwap} onChange={(v) => onDesign({ sfSwap: v })} />}
 
           <span className="sf-sub">Text</span>
+          {!gallery && <div className="seg sf-seg-tight" role="group" aria-label="Title and artist">
+            {(
+              [
+                ['title', 'Big album title'],
+                ['equal', 'Same size'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" className={design.sfHead === id ? 'on' : ''} aria-pressed={design.sfHead === id} onClick={() => onDesign({ sfHead: id })}>
+                {label}
+              </button>
+            ))}
+          </div>}
           <label className="field sf-field">
             <span>Title & artist font</span>
             <select value={design.sfTitleFont} onChange={(e) => onDesign({ sfTitleFont: e.target.value })}>
@@ -194,6 +248,7 @@ export function DesignPanel({
           <SfRange label="Title & artist size" value={design.sfTitleSize} min={70} max={150} onChange={(v) => onDesign({ sfTitleSize: v })} />
           <SfRange label="Tracklist size" value={design.sfTrackSize} min={70} max={130} onChange={(v) => onDesign({ sfTrackSize: v })} />
           <SfRange label="Date & time size" value={design.sfDetailSize} min={70} max={150} onChange={(v) => onDesign({ sfDetailSize: v })} />
+          {!gallery && (<>
           <Switch label="Title & artist in CAPITALS" checked={design.sfUpperTitle} onChange={(v) => onDesign({ sfUpperTitle: v })} />
           <Switch label="Tracklist in CAPITALS" checked={design.sfUpperTracks} onChange={(v) => onDesign({ sfUpperTracks: v })} />
           <div className="seg sf-seg-tight" role="group" aria-label="Title alignment">
@@ -208,6 +263,7 @@ export function DesignPanel({
               </button>
             ))}
           </div>
+          </>)}
           <button type="button" className="sf-reset" onClick={() => onDesign(SF_LAYOUT_RESET)}>
             Reset arrange & text
           </button>
@@ -217,8 +273,8 @@ export function DesignPanel({
           <Switch label="Artist" checked={design.sfShowArtist} onChange={(v) => onDesign({ sfShowArtist: v })} />
           <Switch label="Release date" checked={design.sfShowDate} onChange={(v) => onDesign({ sfShowDate: v })} />
           <Switch label="Running time" checked={design.sfShowRuntime} onChange={(v) => onDesign({ sfShowRuntime: v })} />
-          <Switch label="Spotify logo & bars" checked={design.sfShowSpotify} onChange={(v) => onDesign({ sfShowSpotify: v })} />
-          {design.sfShowSpotify && (
+          {!gallery && <Switch label="Spotify logo & bars" checked={design.sfShowSpotify} onChange={(v) => onDesign({ sfShowSpotify: v })} />}
+          {!gallery && design.sfShowSpotify && (
             <>
               <div className="seg sf-seg-tight" role="group" aria-label="Spotify">
                 {(
@@ -241,7 +297,7 @@ export function DesignPanel({
           {SF_COLOR_ROWS.map(([key, label, note]) => (
             <ColorRow
               key={key}
-              label={label}
+              label={gallery && key === 'sfBarsColor' ? 'Lines' : label}
               value={design[key]}
               palette={palette}
               onChange={(v) => onDesign({ [key]: v })}

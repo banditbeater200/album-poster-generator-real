@@ -19,7 +19,8 @@ const SECTIONS: Section[] = [
           Tap <B>Poster</B> at the top.
         </li>
         <li>
-          Type an artist and album in the search box, for example <em>Daft Punk Discovery</em>, and tap <B>Search</B>.
+          Type an artist and album in the search box, for example <em>Daft Punk Discovery</em>, and tap <B>Search</B>. Only albums
+          and EPs are listed; turn on <B>Show singles too</B> to find singles.
         </li>
         <li>
           Tap the right album in the list (the year and number of tracks help you pick the normal version over a deluxe
@@ -54,7 +55,7 @@ const SECTIONS: Section[] = [
             Search for the album and tap it (or open a poster from <B>My posters</B>).
           </li>
           <li>
-            Open the <B>Design</B> tab. At the top, under <em>Poster type</em>, tap one of the four pictures (see below).{' '}
+            Open the <B>Design</B> tab. At the top, under <em>Poster type</em>, tap one of the five pictures (see below).{' '}
             <B>Blurred cover</B> is a safe start for any album. You can switch any time: your other settings stay.
           </li>
           <li>
@@ -88,6 +89,11 @@ const SECTIONS: Section[] = [
           </li>
           <li>
             <B>Solid colour</B>: the cover on a plain colour picked from its own edge.
+          </li>
+          <li>
+            <B>Gallery</B>: artist and date on top, a strip of the cover’s colours under it, a wide heavy title, a small tracklist and
+            the band members. The names are looked up for you; change them in <B>Edit</B>, under Band members. For a plain page instead
+            of the blurred cover, tap White or a cover colour next to Background.
           </li>
         </ul>
         <p>
@@ -128,6 +134,19 @@ const SECTIONS: Section[] = [
           </li>
           <li>
             Like your look? Save it in <em>Saved styles</em> near the top of Design. All of these settings are saved with it.
+          </li>
+        </ul>
+        <h4>Background, corners and shadow</h4>
+        <ul>
+          <li>
+            <strong>Background</strong>: tap one of the cover’s own colours to use it behind the text. Good for dark covers. Works with
+            every type except Full image.
+          </li>
+          <li>
+            <strong>Square, Soft or Round</strong> corners and <strong>Shadow behind the cover</strong>: for Blurred cover and Solid colour.
+          </li>
+          <li>
+            <strong>Big album title</strong> puts the album first with the artist smaller beneath it. <strong>Same size</strong> gives both the same size.
           </li>
         </ul>
         <h4>Text colours</h4>
@@ -223,12 +242,13 @@ const SECTIONS: Section[] = [
         </ul>
         <h4>Poster type</h4>
         <p>
-          Four small pictures made from your own cover: <B>Blurred cover</B>, <B>Full image</B>, <B>Fade</B> and{' '}
-          <B>Solid colour</B>. Tap one to switch; your fonts, colours and sizes stay the same.
+          Five small pictures made from your own cover: <B>Blurred cover</B>, <B>Full image</B>, <B>Fade</B>,{' '}
+          <B>Solid colour</B> and <B>Gallery</B>. Tap one to switch; your colours and sizes stay the same. Gallery brings its own wide font
+          unless you picked another one.
         </p>
         <h4>Fonts</h4>
         <p>
-          12 font pairs, from clean and modern to classic serif, bold poster capitals, typewriter and rounded. Each button
+          13 font pairs, from clean and modern to classic serif, bold poster capitals, typewriter and rounded. Each button
           shows the font itself. They are all free fonts and are built into the PDF.
         </p>
         <h4>Size</h4>

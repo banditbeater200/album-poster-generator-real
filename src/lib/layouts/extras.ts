@@ -59,8 +59,9 @@ const hit = (a: Rect, b: Rect, pad: number) =>
 /**
  * Badge rect in the chosen corner, inside the safe area. If it would touch any text (or swatches,
  * Spotify code, dividers) it shrinks, then tries the other corners; null if nowhere is free.
+ * With `on` the corners are those of that rect (the cover) instead of the page's.
  */
-export function placeAdvisory(m: Metrics, input: LayoutInput, safe: number, items: Prim[], corner: Corner): Rect | null {
+export function placeAdvisory(m: Metrics, input: LayoutInput, safe: number, items: Prim[], corner: Corner, on?: Rect): Rect | null {
   const W = input.widthMm;
   const H = input.heightMm;
   const short = Math.min(W, H);
@@ -70,6 +71,12 @@ export function placeAdvisory(m: Metrics, input: LayoutInput, safe: number, item
   const pad = short * 0.01;
   const flipV: Record<Corner, Corner> = { tl: 'bl', tr: 'br', bl: 'tl', br: 'tr' };
   const flipH: Record<Corner, Corner> = { tl: 'tr', tr: 'tl', bl: 'br', br: 'bl' };
+  if (on) {
+    const w = Math.min(baseW, on.w * 0.2);
+    const h = w * 0.62;
+    const ins = on.w * 0.03;
+    return { x: corner[1] === 'l' ? on.x + ins : on.x + on.w - ins - w, y: corner[0] === 't' ? on.y + ins : on.y + on.h - ins - h, w, h };
+  }
   const order = [corner, flipH[corner], flipV[corner], flipH[flipV[corner]]];
   for (const c of order) {
     for (const k of [1, 0.8, 0.65, 0.5]) {

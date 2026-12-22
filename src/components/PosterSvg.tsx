@@ -69,11 +69,18 @@ export function PosterSvg({ layout, coverUrl, showGuides, className, images, max
               </text>
             );
           case 'cover':
-            return coverUrl ? (
+            return coverUrl && p.radius ? (
+              <g key={i}>
+                <clipPath id={`cover-${uid}`}>
+                  <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={p.radius} />
+                </clipPath>
+                <image href={coverUrl} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#cover-${uid})`} />
+              </g>
+            ) : coverUrl ? (
               <image key={i} href={coverUrl} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid slice" />
             ) : (
               <g key={i}>
-                <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={p.fill} opacity={0.35} />
+                <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={p.radius} fill={p.fill} opacity={0.35} />
                 <text
                   x={p.x + p.w / 2}
                   y={p.y + p.h / 2}
@@ -107,6 +114,7 @@ export function PosterSvg({ layout, coverUrl, showGuides, className, images, max
                 </g>
               );
             }
+            if (!img && p.key.startsWith('shadow')) return null;
             return img ? (
               <image key={i} href={img.url} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" opacity={p.opacity} />
             ) : (

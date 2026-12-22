@@ -32,6 +32,7 @@ Each family's `OFL.txt` in that folder is its licence (SIL OFL 1.1).
 | DMSerifDisplay-400.ttf | DM Serif Display | ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf | OFL 1.1 |
 | AbrilFatface-400.ttf | Abril Fatface | ofl/abrilfatface/AbrilFatface-Regular.ttf | OFL 1.1 |
 | Anton-400.ttf | Anton | ofl/anton/Anton-Regular.ttf | OFL 1.1 |
+| ArchivoExpanded-900.ttf | Archivo (width 125, weight 900) | static instance served by Google Fonts (`Archivo:wdth,wght@125,900`); source ofl/archivo | OFL 1.1 |
 | KronaOne-400.ttf | Krona One | ofl/kronaone/KronaOne-Regular.ttf | OFL 1.1 |
 | CourierPrime-400.ttf | Courier Prime | ofl/courierprime/CourierPrime-Regular.ttf | OFL 1.1 |
 | CourierPrime-700.ttf | Courier Prime | ofl/courierprime/CourierPrime-Bold.ttf | OFL 1.1 |

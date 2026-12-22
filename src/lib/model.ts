@@ -20,6 +20,8 @@ export interface AlbumData {
   label: string;
   genre: string;
   spotifyUrl: string;
+  /** band members, one per line (printed by the Gallery type). Missing = not looked up yet */
+  credits?: string;
 }
 
 /**
@@ -39,7 +41,7 @@ export interface Design {
 
   // Spotify style, see src/lib/layouts/spotify.ts
   /** the poster type: what fills the page around/behind the cover (src/config/sfTypes.ts) */
-  sfBackground: 'blur' | 'full' | 'fade' | 'solid';
+  sfBackground: 'blur' | 'full' | 'fade' | 'solid' | 'gallery';
   /** 0–70 %: darkens the background behind the text */
   sfDarken: number;
   /** 'auto' | 'p0'…'p4' (cover palette) | 'white' | 'black' | '#rrggbb' */
@@ -71,6 +73,13 @@ export interface Design {
   sfCoverPos: 'auto' | 'top' | 'middle' | 'low';
   /** tracklist on the right, title column on the left */
   sfSwap: boolean;
+  /** 'title' = big album title, small artist beneath; 'equal' = same size */
+  sfHead: 'title' | 'equal';
+  /** background colour: 'auto' (from the cover's edge) or a colour like the text colours (not for Full image) */
+  sfBgColor: string;
+  /** cover finish (Blurred cover and Solid colour) */
+  sfCorners: 'square' | 'soft' | 'round';
+  sfShadow: boolean;
 
   // Overlays
   textureId: 'none' | 'paper' | 'grain' | 'grunge' | 'dust';
@@ -128,6 +137,10 @@ export const DEFAULT_DESIGN: Design = {
   sfCoverSize: 100,
   sfCoverPos: 'auto',
   sfSwap: false,
+  sfHead: 'title',
+  sfBgColor: 'auto',
+  sfCorners: 'square',
+  sfShadow: false,
   textureId: 'none',
   textureStrength: 40,
   advisory: false,

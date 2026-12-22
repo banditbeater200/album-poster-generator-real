@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
 import { search, type SearchMode } from '../lib/loadAlbum';
 import type { SearchResult } from '../lib/sources/types';
+import { Switch } from './Switch';
+
+/** Longer lists are cut here */
+const MAX_SHOWN = 40;
 
 interface Props {
   onPick: (r: SearchResult) => void;
@@ -17,6 +21,8 @@ export function SearchBox({ onPick, busy, keepResults }: Props) {
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  /** singles are left out until this is switched on */
+  const [singles, setSingles] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
 
   async function run(e?: React.FormEvent) {
@@ -43,6 +49,10 @@ export function SearchBox({ onPick, busy, keepResults }: Props) {
       if (ctrl.current === c) setLoading(false);
     }
   }
+
+  const matching = results?.filter((r) => singles || !r.single) ?? [];
+  const shown = matching.slice(0, MAX_SHOWN);
+  const hidden = results && !singles ? results.length - matching.length : 0;
 
   return (
     <section className="card search">
@@ -78,12 +88,19 @@ export function SearchBox({ onPick, busy, keepResults }: Props) {
           MusicBrainz only
         </button>
       </div>
+      <Switch label="Show singles too" checked={singles} onChange={setSingles} />
       {notice && <p className="notice">{notice}</p>}
       {error && <p className="error">{error}</p>}
       {results && results.length === 0 && <p className="muted">No albums found. Try fewer words, or “Artist - Album”.</p>}
-      {results && results.length > 0 && (
+      {hidden > 0 && (
+        <p className="muted small">
+          {shown.length ? '' : 'Only singles found. '}
+          {hidden} single{hidden === 1 ? '' : 's'} hidden. Turn on “Show singles too” to see {hidden === 1 ? 'it' : 'them'}.
+        </p>
+      )}
+      {shown.length > 0 && (
         <ul className="results">
-          {results.map((r) => (
+          {shown.map((r) => (
             <li key={`${r.source}:${r.id}`}>
               <button
                 type="button"

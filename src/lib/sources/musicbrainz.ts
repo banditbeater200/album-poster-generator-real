@@ -83,7 +83,7 @@ export async function searchMusicBrainz(term: string, signal?: AbortSignal): Pro
       ? `releasegroup:"${luceneEscape(parts[1])}" AND artist:"${luceneEscape(parts[0])}"`
       : luceneEscape(term);
   const data = await mbFetch<{ 'release-groups': MbReleaseGroup[] }>(
-    `release-group/?query=${encodeURIComponent(query)}&limit=25`,
+    `release-group/?query=${encodeURIComponent(query)}&limit=50`,
     signal,
   );
   const t = norm(term);
@@ -106,6 +106,7 @@ export async function searchMusicBrainz(term: string, signal?: AbortSignal): Pro
       artist,
       year: rg['first-release-date']?.slice(0, 4),
       type: [rg['primary-type'], ...(rg['secondary-types'] ?? [])].filter(Boolean).join(' · '),
+      single: rg['primary-type'] === 'Single',
       thumbUrl: `${CAA}/release-group/${rg.id}/front-250`,
     }));
 }
@@ -183,6 +184,41 @@ export async function lookupLabel(
     for (const l of r['label-info'] ?? []) if (l.label?.name) counts.set(l.label.name, (counts.get(l.label.name) ?? 0) + 1);
   const label = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
   return { label, genre: '' };
+}
+
+interface MbRelation {
+  type: string;
+  direction: string;
+  begin?: string | null;
+  end?: string | null;
+  ended?: boolean;
+  artist?: { name: string };
+}
+
+/** Who was in the band in the given year (everyone still in it when there is no year), alphabetical. */
+export function membersIn(relations: MbRelation[], year?: number): string[] {
+  const names = relations
+    .filter((r) => {
+      if (r.type !== 'member of band' || r.direction !== 'backward' || !r.artist?.name) return false;
+      if (!year) return !r.ended;
+      const begin = Number(r.begin?.slice(0, 4)) || 0;
+      const end = Number(r.end?.slice(0, 4)) || (r.ended ? 0 : 9999);
+      return begin <= year && year <= end;
+    })
+    .map((r) => r.artist!.name);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+/** Band members at the time of the release; empty for solo artists and unknown bands. */
+export async function lookupMembers(artist: string, year?: number, signal?: AbortSignal): Promise<string[]> {
+  const found = await mbFetch<{ artists: { id: string; name: string; type?: string; score?: number }[] }>(
+    `artist/?query=${encodeURIComponent(`artist:"${luceneEscape(artist)}"`)}&limit=5`,
+    signal,
+  );
+  const a = found.artists.find((x) => (x.score ?? 0) >= 90 && norm(x.name) === norm(artist));
+  if (!a || a.type !== 'Group') return [];
+  const full = await mbFetch<{ relations?: MbRelation[] }>(`artist/${a.id}?inc=artist-rels`, signal);
+  return membersIn(full.relations ?? [], year);
 }
 
 export async function pingMusicBrainz(): Promise<void> {

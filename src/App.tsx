@@ -32,6 +32,8 @@ import { coverForProject, thumbFromCover } from './lib/projectCover';
 import { pdfForProject } from './lib/projectPdf';
 import { extrasForProject, posterCanvasForProject } from './lib/projectRaster';
 import { newId, normalizeProject, projectName, PROJECTS_KEY, type Project, readProjects, upsertProject, writeProjects } from './lib/projects';
+import { typePatch } from './config/sfTypes';
+import { lookupMembers } from './lib/sources/musicbrainz';
 import type { SearchResult } from './lib/sources/types';
 import { fetchSpotifyCode, parseSpotifyAlbumId, type SpotifyCode } from './lib/spotify';
 import { applyStyle, READY_STYLES, readStyles, STYLES_KEY, type StylePreset, styleFrom, writeStyles } from './lib/styles';
@@ -58,6 +60,13 @@ const DEMO_ALBUM: AlbumData = {
 
 /** Spotify style text colours back on 'auto' (taken from the new cover) */
 const AUTO_SF_COLORS = { sfTitleColor: 'auto', sfDetailColor: 'auto', sfTrackColor: 'auto', sfBarsColor: 'auto' } as const;
+
+/** Colours picked from one cover don't suit the next: back to automatic (a white or black background stays). */
+const freshColors = (d: Design): Design => ({
+  ...d,
+  ...AUTO_SF_COLORS,
+  ...(['auto', 'white', 'black'].includes(d.sfBgColor) ? {} : { sfBgColor: 'auto', sfDarken: d.sfDarken || DEFAULT_DESIGN.sfDarken }),
+});
 
 /** A stored sticker plus an object URL for the preview (revoked when replaced) */
 function stickerWithUrl(s: StoredSticker): NonNullable<ExtraImages['sticker']> {
@@ -357,7 +366,7 @@ export default function App() {
       setCurrentId(id);
       setAlbum(loaded.data);
       // a new album gets its own cover colours: palette-position picks from the last cover don't carry over
-      setDesign((d) => ({ ...d, ...AUTO_SF_COLORS }));
+      setDesign(freshColors);
       setRef(loaded.ref);
       setCover(null);
       if (loaded.notice) setNotice({ kind: 'notice', text: loaded.notice });
@@ -392,6 +401,25 @@ export default function App() {
       setBusy(null);
     }
   }
+
+  // Gallery prints the band members: look them up once per poster (an emptied field stays empty)
+  const membersTried = useRef<string | null>(null);
+  useEffect(() => {
+    const id = currentId;
+    const artist = album.artist.trim();
+    if (design.sfBackground !== 'gallery' || !id || !artist || busy || album.credits !== undefined) return;
+    const key = `${id}|${artist}`;
+    if (membersTried.current === key) return;
+    membersTried.current = key;
+    const year = Number(/\b(19|20)\d\d\b/.exec(album.releaseDate)?.[0]) || undefined;
+    lookupMembers(artist, year).then(
+      (names) => {
+        if (currentIdRef.current === id)
+          setAlbum((a) => (a.credits === undefined && a.artist.trim() === artist ? { ...a, credits: names.join('\n') } : a));
+      },
+      () => undefined, // offline or busy: tried again the next time the poster is opened
+    );
+  }, [design.sfBackground, currentId, album.artist, album.releaseDate, album.credits, busy]);
 
   /** AI upscale finished: swap in the sharper cover (same colours) and store it for exports */
   async function upscaled(r: { bytes: Uint8Array; mime: string }) {
@@ -509,7 +537,7 @@ export default function App() {
   /** stay: keep the current screen (a poster deleted by a sync shouldn't move you away) */
   function newPoster(stay = false) {
     loadCtrl.current?.abort();
-    setDesign((d) => ({ ...d, ...AUTO_SF_COLORS }));
+    setDesign(freshColors);
     coverGen.current++;
     setCurrentId(null);
     setAlbum(DEMO_ALBUM);
@@ -1006,7 +1034,7 @@ export default function App() {
               )}
               {tab === 'design' && layout && (
                 <>
-                  <TypePicker design={design} cover={cover} bgSample={bgSample} onPick={(id) => patchDesign({ sfBackground: id })} />
+                  <TypePicker design={design} cover={cover} bgSample={bgSample} onPick={(id) => patchDesign(typePatch(design, id))} />
                   <StylePanel
                     styles={styles}
                     onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}

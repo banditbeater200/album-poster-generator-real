@@ -79,6 +79,13 @@ export const FONT_PAIRS: FontPair[] = [
     bodyBold: 'Montserrat-600',
   },
   {
+    id: 'archivo',
+    label: 'Archivo Expanded + Montserrat — wide and heavy',
+    title: 'ArchivoExpanded-900',
+    body: 'Montserrat-400',
+    bodyBold: 'Montserrat-600',
+  },
+  {
     id: 'courier',
     label: 'Courier Prime — typewriter',
     title: 'CourierPrime-700',

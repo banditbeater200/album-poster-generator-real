@@ -33,6 +33,7 @@ describe('iTunes artwork', () => {
   it('search URL has no media=music (it makes Apple redirect iPhones to the Music app)', () => {
     expect(itunesSearchUrl('Daft Punk Discovery')).not.toContain('media=');
     expect(itunesSearchUrl('Daft Punk Discovery')).toContain('entity=album');
+    expect(itunesSearchUrl('Daft Punk Discovery')).toContain('limit=100');
   });
   it('asks for the largest size first', () => {
     const u = 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/x/dj.jpg/100x100bb.jpg';

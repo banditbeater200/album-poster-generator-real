@@ -47,6 +47,10 @@ export function sfTextRegion(W: number, H: number): Rect {
 const NEAR_WHITE = '#F5F3EE';
 const NEAR_BLACK = '#141414';
 const MIN_CONTRAST = 4.5;
+/** the title prefers this much, so it never looks dim */
+const GOOD_CONTRAST = 6;
+/** small text needs more */
+const SMALL_CONTRAST = 7;
 
 function sampleOrFallback(s: BgSample | null, palette: string[]): BgSample {
   if (s) return s;
@@ -55,24 +59,30 @@ function sampleOrFallback(s: BgSample | null, palette: string[]): BgSample {
 }
 
 /** The flat colour behind the text block (after darkening) and the page fill for fade/solid. */
-export function sfBackdrop(sf: Pick<SpotifyStyleInput, 'background' | 'darken' | 'sample'>, palette: string[], W: number, H: number): { behind: string; fill: string } {
+export function sfBackdrop(sf: Pick<SpotifyStyleInput, 'background' | 'darken' | 'sample' | 'bgColor'>, palette: string[], W: number, H: number): { behind: string; fill: string } {
   const s = sampleOrFallback(sf.sample, palette);
   const dk = Math.min(70, Math.max(0, Number(sf.darken) || 0)) / 100;
   const dark = (c: string) => mix(c, '#000000', dk);
+  const own = resolveColorSpec(sf.bgColor ?? 'auto', palette);
   if (sf.background === 'fade') {
-    const fill = dark(isWidePage(W, H) ? s.right : s.bottom);
+    const fill = dark(own ?? (isWidePage(W, H) ? s.right : s.bottom));
     return { behind: fill, fill };
   }
   if (sf.background === 'solid') {
-    const fill = dark(s.edge);
+    const fill = dark(own ?? s.edge);
     return { behind: fill, fill };
   }
   if (sf.background === 'full') {
     // text sits on the stretched bottom edge of the cover, under the bottom scrim
     return { behind: mix(isWidePage(W, H) ? s.right : s.bottom, '#000000', fullScrim(sf.darken) * 0.85), fill: s.bottom };
   }
-  return { behind: dark(s.text), fill: s.text };
+  if (sf.background === 'gallery' && own) return { behind: dark(own), fill: dark(own) };
+  const text = own ? mix(s.text, own, BLUR_TINT) : s.text;
+  return { behind: dark(text), fill: text };
 }
+
+/** How strongly a picked background colour covers the blurred cover. */
+const BLUR_TINT = 0.6;
 
 /** Opacity of the black scrim at the bottom of 'Full image' (≈ 55 % at the default darken of 25 %). */
 export function fullScrim(darken: number): number {
@@ -109,20 +119,20 @@ export interface SfColors {
 
 /**
  * Automatic text colours, all with ≥ 4.5:1 contrast against `behind`:
- *   title  = the most vivid palette colour that is readable (else near-white / near-black)
+ *   title  = the most vivid palette colour that is easy to read (≥ 6:1, else ≥ 4.5:1, else near-white / near-black)
  *   track  = a light/dark low-saturation palette colour with ≥ 7:1 (a cream from the cover), else near-white / near-black
- *   detail = another readable palette colour clearly different from the title, else the track colour
+ *   detail = another palette colour with ≥ 7:1 (small text), clearly different from the title, else the track colour
  *   bars   = the title colour
  */
 export function autoColors(palette: string[], behind: string): SfColors {
   const neutral = ensureContrast(bestTextColor(behind, NEAR_WHITE, NEAR_BLACK), behind, MIN_CONTRAST);
   const readable = palette.filter((c) => contrastRatio(c, behind) >= MIN_CONTRAST).sort((a, b) => vivid(b) - vivid(a));
-  const title = readable[0] ?? neutral;
+  const title = readable.find((c) => contrastRatio(c, behind) >= GOOD_CONTRAST) ?? readable[0] ?? neutral;
   const calm = palette
     .filter((c) => rgbToHsl(hexToRgb(c))[1] < 0.35 && contrastRatio(c, behind) >= 7)
     .sort((a, b) => contrastRatio(b, behind) - contrastRatio(a, behind));
   const track = calm[0] ?? neutral;
-  const detail = readable.find((c) => c !== title && dist(c, title) > 80) ?? track;
+  const detail = readable.find((c) => c !== title && contrastRatio(c, behind) >= SMALL_CONTRAST && dist(c, title) > 80) ?? track;
   return { title, detail, track, bars: title };
 }
 
@@ -337,7 +347,7 @@ interface TrackPlan {
 }
 
 /** Size, columns and footprint of the tracklist (bottom-aligned; last baseline = bottom). */
-function planTracks(m: Metrics, tracks: LayoutInput['tracks'], face: string, nominal: number, maxW: number, maxH: number): TrackPlan {
+export function planTracks(m: Metrics, tracks: LayoutInput['tracks'], face: string, nominal: number, maxW: number, maxH: number): TrackPlan {
   const n = tracks.length;
   if (!n || maxW <= 0 || maxH <= 0) return { size: 0, cols: 0, w: 0, h: 0, truncated: 0, forced: false };
   const cols = n <= 14 ? 1 : 2;
@@ -374,7 +384,7 @@ function planTracks(m: Metrics, tracks: LayoutInput['tracks'], face: string, nom
   return { size, cols, w, h: g.h, truncated, forced };
 }
 
-function drawTracks(m: Metrics, tracks: LayoutInput['tracks'], face: string, plan: TrackPlan, x: number, bottom: number, fill: string): Prim[] {
+export function drawTracks(m: Metrics, tracks: LayoutInput['tracks'], face: string, plan: TrackPlan, x: number, bottom: number, fill: string): Prim[] {
   const n = tracks.length;
   if (!n || !plan.size) return [];
   const { size, cols } = plan;
@@ -440,29 +450,44 @@ export function artistLines(m: Metrics, artist: string, face: string, size: numb
   return lines.flatMap((l) => (m.width(l, face, size) <= w ? [l] : wrap(m, l, face, size, w)));
 }
 
-function headLines(m: Metrics, face: string, artist: string, title: string, w: number, size: number): { lines: { text: string; role: string }[]; fits: boolean } {
-  const a = artistLines(m, artist, face, size, w);
+/** Artist size next to the album title when the title leads. */
+const ARTIST_RATIO = 0.55;
+
+interface HeadLine {
+  text: string;
+  role: string;
+  size: number;
+}
+
+function headLines(m: Metrics, face: string, artist: string, title: string, w: number, size: number, lead: boolean): { lines: HeadLine[]; fits: boolean } {
+  const as = lead && title.trim() ? size * ARTIST_RATIO : size;
+  const a = artistLines(m, artist, face, as, w);
   const t = title.trim() ? wrap(m, title, face, size, w) : [];
   // A single artist name too wide for the column would break mid-name ("Young Stoner / Life"): shrink instead
-  const nameFits = splitArtists(artist.trim()).every((n) => m.width(n, face, size) <= w + 1e-9);
+  const nameFits = splitArtists(artist.trim()).every((n) => m.width(n, face, as) <= w + 1e-9);
   const fits =
-    nameFits && a.length <= 3 && t.length <= 3 && [...a, ...t].every((l) => m.width(l, face, size) <= w + 1e-9);
-  const clip = (ls: string[], max: number) => {
+    nameFits &&
+    a.length <= 3 &&
+    t.length <= 3 &&
+    a.every((l) => m.width(l, face, as) <= w + 1e-9) &&
+    t.every((l) => m.width(l, face, size) <= w + 1e-9);
+  const clip = (ls: string[], max: number, s: number) => {
     const kept = ls.slice(0, max);
     if (ls.length > max) kept[max - 1] = ls.slice(max - 1).join(' ');
-    return kept.map((l) => ellipsize(m, l, face, size, w));
+    return kept.map((l) => ellipsize(m, l, face, s, w));
   };
-  return {
-    lines: [...clip(a, 3).map((text) => ({ text, role: 'artist' })), ...clip(t, 3).map((text) => ({ text, role: 'title' }))].filter((l) => l.text),
-    fits,
-  };
+  const A = clip(a, 3, as).map((text) => ({ text, role: 'artist', size: as }));
+  const T = clip(t, 3, size).map((text) => ({ text, role: 'title', size }));
+  return { lines: (lead ? [...T, ...A] : [...A, ...T]).filter((l) => l.text), fits };
 }
+
+/** Baseline-to-baseline distance from line i - 1 to line i (1.12 × the size when both are equal). */
+const headStep = (lines: HeadLine[], i: number) => lines[i - 1].size * 0.3 + lines[i].size * 0.82 + (lines[i].size < lines[i - 1].size ? lines[i].size * 0.2 : 0);
 
 // ---- right column -------------------------------------------------------------------------------
 
 interface RightPlan {
-  S: number;
-  lines: { text: string; role: string }[];
+  lines: HeadLine[];
   D: number;
   details: { text: string; role: string }[];
   sw: number;
@@ -495,25 +520,23 @@ function planRight(m: Metrics, input: LayoutInput, sf: SpotifyStyleInput, P: num
     sf.showDate && sf.date.trim() ? { text: sf.date.trim(), role: 'sf-date' } : null,
     sf.showRuntime && sf.runtime.trim() ? { text: sf.runtime.trim(), role: 'sf-runtime' } : null,
   ].filter((d): d is { text: string; role: string } => !!d);
-  const D = 0.019 * P * k * (sf.detailScale ?? 1);
+  const D = 0.021 * P * k * (sf.detailScale ?? 1);
   const up = (t: string) => (sf.upperTitle ? t.toUpperCase() : t);
   const artist = sf.showArtist ? up(input.artist) : '';
   const title = up(input.title);
-  let S = 0.05 * P * k * (sf.titleScale ?? 1);
-  let head = headLines(m, face, artist, title, rw, S);
-  for (let s = S; s >= S * 0.6 && !head.fits; s *= 0.96) {
-    head = headLines(m, face, artist, title, rw, s);
-    S = s;
-  }
+  const lead = sf.head === 'title';
+  const S = (lead ? 0.066 : 0.05) * P * k * (sf.titleScale ?? 1);
+  let head = headLines(m, face, artist, title, rw, S, lead);
+  for (let s = S; s >= S * (lead ? 0.5 : 0.6) && !head.fits; s *= 0.96) head = headLines(m, face, artist, title, rw, s, lead);
   const capB = m.capHeight(face);
   const capD = m.capHeight(dface);
-  const headH = head.lines.length ? capB * S + (head.lines.length - 1) * S * 1.12 : 0;
+  const headH = head.lines.length ? head.lines.reduce((y, _, i) => y + (i ? headStep(head.lines, i) : 0), capB * head.lines[0].size) : 0;
   const detH = details.length ? capD * D + (details.length - 1) * D * 1.3 : 0;
   const g1 = headH && detH ? 0.033 * P * k : 0;
   const parts = [headH + g1 + detH, hs, sh].filter((x) => x > 0);
   const g2 = 0.034 * P * k;
   const h = parts.reduce((a, b) => a + b, 0) + g2 * Math.max(0, parts.length - 1);
-  return { S, lines: head.lines, D, details, sw, sh, hs, rowW, code, g1, g2, g3: g2, h, face, rw, align: sf.align === 'left' ? 'left' : 'right' };
+  return { lines: head.lines, D, details, sw, sh, hs, rowW, code, g1, g2, g3: g2, h, face, rw, align: sf.align === 'left' ? 'left' : 'right' };
 }
 
 function drawRight(m: Metrics, input: LayoutInput, plan: RightPlan, right: number, bottom: number, col: SfColors, swatches: string[]): Prim[] {
@@ -557,8 +580,12 @@ function drawRight(m: Metrics, input: LayoutInput, plan: RightPlan, right: numbe
   const dn = plan.details.length;
   plan.details.forEach((d, i) => txt(d.text, y - (dn - 1 - i) * plan.D * 1.3, dface, plan.D, col.detail, d.role));
   if (dn) y -= m.capHeight(dface) * plan.D + (dn - 1) * plan.D * 1.3 + plan.g1;
-  const ln = plan.lines.length;
-  plan.lines.forEach((l, i) => txt(l.text, y - (ln - 1 - i) * plan.S * 1.12, face, plan.S, col.title, l.role));
+  // artist + title: last baseline sits on y
+  plan.lines.forEach((_, i) => i && (y -= headStep(plan.lines, i)));
+  plan.lines.forEach((l, i) => {
+    if (i) y += headStep(plan.lines, i);
+    txt(l.text, y, face, l.size, col.title, l.role);
+  });
   return items;
 }
 
@@ -592,6 +619,7 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
   const col = sfColors(sf, input.palette, behind);
   const swatches = swatchColors(input.palette, behind);
   const dk = Math.min(70, Math.max(0, Number(sf.darken) || 0)) / 100;
+  const own = resolveColorSpec(sf.bgColor ?? 'auto', input.palette);
   const coverFill = input.palette[0] ?? '#888888';
   const tface = input.fonts.body;
 
@@ -659,6 +687,17 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
   }
 
   const items: Prim[] = [];
+  /** the square cover with its optional shadow and rounded corners */
+  const framed = (): Prim[] => {
+    const corner = Math.min(0.5, Math.max(0, sf.corner ?? 0));
+    const out: Prim[] = [];
+    if (sf.shadow) {
+      const pad = side * 0.12;
+      out.push({ type: 'bgimage', x: cover.x - pad, y: cover.y - pad + side * 0.02, w: side + 2 * pad, h: side + 2 * pad, key: `shadow:${corner.toFixed(3)}`, fill: '#000000', opacity: 0.6, role: 'band' });
+    }
+    out.push({ type: 'cover', ...cover, fill: coverFill, ...(corner ? { radius: side * corner } : {}) });
+    return out;
+  };
   let dpiCover: Rect = cover;
   switch (sf.background) {
     case 'full': {
@@ -716,12 +755,13 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
     }
     case 'solid':
       items.push({ type: 'rect', ...page, fill, role: 'band' });
-      items.push({ type: 'cover', ...cover, fill: coverFill });
+      items.push(...framed());
       break;
     default:
       items.push({ type: 'bgimage', ...page, key: 'sf-blur', fill, role: 'cover-bleed' });
+      if (own) items.push({ type: 'rect', ...page, fill: own, opacity: BLUR_TINT, role: 'band' });
       if (dk > 0) items.push({ type: 'rect', ...page, fill: '#000000', opacity: dk, role: 'band' });
-      items.push({ type: 'cover', ...cover, fill: coverFill });
+      items.push(...framed());
   }
 
   const boxR = boxL + boxW;
