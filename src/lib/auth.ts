@@ -85,8 +85,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 /**
  * What the user probably meant to type. Phone keyboards often capitalise the first letter,
- * add a space after a word, or are left on caps lock: each of those makes a right password
- * look wrong. Returns the typed text first, then those fixes, without duplicates.
+ * add a space after a word, or are left on caps lock (or off, for an all-capitals password):
+ * each of those makes a right password look wrong. Returns the typed text first, then those fixes, without duplicates.
  */
 export function passwordVariants(typed: string): string[] {
   const out: string[] = [];
@@ -99,6 +99,7 @@ export function passwordVariants(typed: string): string[] {
   const trimmed = typed.trim();
   add(trimmed);
   add(flipFirst(trimmed));
+  add(trimmed.toUpperCase());
   add(swapCase(trimmed));
   return out;
 }

@@ -82,7 +82,7 @@ describe('scripts/hash-password.ts', () => {
 
 describe('typing the password on a phone', () => {
   it('lists the typed text first, then trimmed, first letter flipped and caps lock', () => {
-    expect(passwordVariants(' Secret9 ')).toEqual([' Secret9 ', 'Secret9', 'secret9', 'sECRET9']);
+    expect(passwordVariants(' Secret9 ')).toEqual([' Secret9 ', 'Secret9', 'secret9', 'SECRET9', 'sECRET9']);
     expect(passwordVariants('abc')).toEqual(['abc', 'Abc', 'ABC']);
     expect(passwordVariants('')).toEqual([]);
   });
@@ -93,6 +93,14 @@ describe('typing the password on a phone', () => {
     expect(await verifyTyped('MyPass42', stored)).toBe(true);
     expect(await verifyTyped('myPass42 ', stored)).toBe(true);
     expect(await verifyTyped('MYpASS42', stored)).toBe(true);
+  });
+
+  it('accepts an all-capitals password however the phone capitalised it', async () => {
+    const stored = await hashPassword('MYPASS42', SALT, 1000);
+    for (const typed of ['MYPASS42', 'mypass42', 'Mypass42', 'Mypass42 ', 'myPass42']) {
+      expect(await verifyTyped(typed, stored)).toBe(true);
+    }
+    expect(await verifyTyped('Mypass43', stored)).toBe(false);
   });
 
   it('still rejects a different password', async () => {
