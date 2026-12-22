@@ -244,6 +244,35 @@ export async function blurredBackground(p: Pixels, pageW: number, pageH: number)
   return toBlob(out, 'image/jpeg', 0.9);
 }
 
+/** Gallery's background: how far the cover is zoomed in, and the blur (sigma) as a fraction of its side. */
+const GALLERY_ZOOM = 1.055;
+const GALLERY_SIGMA = 0.02;
+
+/** JPEG of the cover filling the page, a little zoomed in and blurred just enough to keep its shapes (Gallery). */
+export async function galleryBackground(p: Pixels, pageW: number, pageH: number): Promise<Blob> {
+  // blur the whole cover first, so the page's edges blend with what lies beyond them
+  const k = 240 / Math.max(p.width, p.height);
+  const src = canvas(p.width, p.height);
+  src.getContext('2d')!.putImageData(new ImageData(Uint8ClampedArray.from(p.data), p.width, p.height), 0, 0);
+  const work = canvas(p.width * k, p.height * k);
+  const wctx = work.getContext('2d', { willReadFrequently: true })!;
+  wctx.imageSmoothingQuality = 'high';
+  wctx.drawImage(src, 0, 0, work.width, work.height);
+  const img = wctx.getImageData(0, 0, work.width, work.height);
+  // three box passes of radius r ≈ a gaussian of sigma r + 0.5
+  const r = Math.min(work.width, work.height) * GALLERY_SIGMA - 0.5;
+  wctx.putImageData(new ImageData(boxBlur({ width: img.width, height: img.height, data: img.data }, r), img.width, img.height), 0, 0);
+  const crop = cropToPage(work.width, work.height, pageW, pageH);
+  const w = crop.w / GALLERY_ZOOM;
+  const h = crop.h / GALLERY_ZOOM;
+  const os = 1200 / Math.max(pageW, pageH);
+  const out = canvas(pageW * os, pageH * os);
+  const octx = out.getContext('2d')!;
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(work, crop.x + (crop.w - w) / 2, crop.y + (crop.h - h) / 2, w, h, 0, 0, out.width, out.height);
+  return toBlob(out, 'image/jpeg', 0.92);
+}
+
 /**
  * One colour going from transparent to opaque: 'v' = top → bottom, 'h' = left → right. The ramp
  * (smoothstep) spans the first `frac` of the image; the rest is opaque.

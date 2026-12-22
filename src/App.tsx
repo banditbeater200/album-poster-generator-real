@@ -65,7 +65,7 @@ const AUTO_SF_COLORS = { sfTitleColor: 'auto', sfDetailColor: 'auto', sfTrackCol
 const freshColors = (d: Design): Design => ({
   ...d,
   ...AUTO_SF_COLORS,
-  ...(['auto', 'white', 'black'].includes(d.sfBgColor) ? {} : { sfBgColor: 'auto', sfDarken: d.sfDarken || DEFAULT_DESIGN.sfDarken }),
+  ...(['auto', 'white', 'black'].includes(d.sfBgColor) ? {} : { sfBgColor: 'auto', sfDarken: d.sfDarken || (d.sfBackground === 'gallery' ? 0 : DEFAULT_DESIGN.sfDarken) }),
 });
 
 /** A stored sticker plus an object URL for the preview (revoked when replaced) */

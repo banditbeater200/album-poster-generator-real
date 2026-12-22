@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FONT_PAIRS } from '../src/config/fonts';
 import { typePatch } from '../src/config/sfTypes';
 import { SIZE_PRESETS } from '../src/config/sizes';
-import { contrastRatio } from '../src/lib/color';
+import { contrastRatio, mix } from '../src/lib/color';
 import type { BgSample, Layout, Prim } from '../src/lib/layout';
 import { type AlbumData, DEFAULT_DESIGN, type Design } from '../src/lib/model';
+import { darkenForWhite } from '../src/lib/layouts/gallery';
 import { buildLayout, requiredFaces } from '../src/lib/poster';
 import { membersIn } from '../src/lib/sources/musicbrainz';
 import { longTracks, testFonts } from './helpers';
@@ -105,7 +106,7 @@ describe('Gallery', () => {
   });
 
   it('uses the blurred cover, or one plain colour when a background is picked, with readable text', () => {
-    expect(make(album(12)).items.some((p) => p.type === 'bgimage' && p.key === 'sf-blur')).toBe(true);
+    expect(make(album(12)).items.some((p) => p.type === 'bgimage' && p.key === 'gallery-blur')).toBe(true);
     for (const [bg, fill] of [['white', '#FFFFFF'], ['p2', PAL[2]], ['black', '#000000']]) {
       const l = make(album(12), { sfBgColor: bg, sfDarken: 0 });
       expect(l.items.some((p) => p.type === 'bgimage')).toBe(false);
@@ -114,10 +115,23 @@ describe('Gallery', () => {
     }
   });
 
+  it('darkens only the blurred covers that need it, and long artist names are not cut', () => {
+    expect(darkenForWhite('#5b6562')).toBe(0);
+    expect(darkenForWhite('#f0f0ee')).toBe(0);
+    expect(darkenForWhite('#918a68')).toBeGreaterThan(0);
+    for (const c of ['#111111', '#5b6562', '#918a68', '#b5ad8c', '#d8d2c0', '#f4f1ea']) {
+      const l = buildLayout(testFonts(), album(12), design(), PAL, null, { bgSample: { ...SAMPLE, text: c, top: c } });
+      const dark = rects(l, 'band')[0]?.opacity ?? 0;
+      const track = texts(l, 'track-title')[0].fill;
+      expect(contrastRatio(track, mix(c, '#000000', dark)), c).toBeGreaterThanOrEqual(4.4);
+    }
+    expect(texts(make(album(41, { artist: 'Young Stoner Life & Young Thug' })), 'artist')[0].text).toBe('YOUNG STONER LIFE & YOUNG THUG');
+  });
+
   it('brings its own font and a brighter background, and gives the old ones back', () => {
     const from = { ...DEFAULT_DESIGN, fontPairId: 'anton' };
     const g = { ...from, ...typePatch(from, 'gallery') };
-    expect(g).toMatchObject({ fontPairId: 'archivo', sfTitleFont: 'same', sfDarken: 8 });
+    expect(g).toMatchObject({ fontPairId: 'archivo', sfTitleFont: 'same', sfDarken: 0 });
     expect({ ...g, ...typePatch(g, 'fade', 'anton') }).toEqual({ ...from, sfBackground: 'fade' });
     expect(typePatch(g, 'blur').fontPairId).toBe('inter');
     expect(typePatch({ ...g, fontPairId: 'krona', sfDarken: 40 }, 'blur', 'anton')).toEqual({ sfBackground: 'blur' });

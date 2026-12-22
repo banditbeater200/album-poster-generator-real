@@ -20,7 +20,7 @@ export const SF_TYPES: SfType[] = [
 const GALLERY_FONT = 'archivo';
 
 const NORMAL_DARKEN = 25;
-const GALLERY_DARKEN = 8;
+const GALLERY_DARKEN = 0;
 
 /**
  * What changes when a type is picked: Gallery always starts with its own font and a brighter

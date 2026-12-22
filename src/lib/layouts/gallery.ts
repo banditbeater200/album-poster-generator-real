@@ -57,6 +57,17 @@ function planTitle(m: Metrics, text: string, face: string, size: number, w: numb
   return done(kept.map((l) => ellipsize(m, l, face, s, w)), s);
 }
 
+/**
+ * How much a lightish blurred cover has to be darkened for small white text (0 when it is dark
+ * enough already). Really light covers are left alone: they get black text.
+ */
+export function darkenForWhite(behind: string): number {
+  if (contrastRatio('#FFFFFF', behind) < 2.2) return 0;
+  let d = 0;
+  while (d < 0.5 && contrastRatio('#FFFFFF', mix(behind, '#000000', d)) < 5.7) d += 0.01;
+  return d;
+}
+
 export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutParts {
   const { W, H, b, safe } = f;
   const sf = input.sf ?? SF_DEFAULTS;
@@ -66,9 +77,10 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
   const page: Rect = { x: -b, y: -b, w: W + 2 * b, h: H + 2 * b };
 
   // ---- colours: white (or black) everywhere unless picked
-  const { behind, fill } = sfBackdrop(sf, input.palette, W, H);
   const own = resolveColorSpec(sf.bgColor ?? 'auto', input.palette);
-  const dk = Math.min(70, Math.max(0, Number(sf.darken) || 0)) / 100;
+  const picked = Math.min(70, Math.max(0, Number(sf.darken) || 0)) / 100;
+  const dk = own ? picked : Math.max(picked, darkenForWhite(sfBackdrop({ ...sf, darken: 0 }, input.palette, W, H).behind));
+  const { behind, fill } = sfBackdrop({ ...sf, darken: dk * 100 }, input.palette, W, H);
   // the header stands on another part of the blurred cover than the rest of the text
   const behindTop = own || wide ? behind : mix(sf.sample?.top ?? behind, '#000000', dk);
   const fallback = new Set<'title' | 'detail' | 'track' | 'bars'>();
@@ -76,6 +88,8 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
     const c = resolveColorSpec(spec, input.palette);
     if (c && contrastRatio(c, back) >= MIN_PICK_CONTRAST) return c;
     if (c) fallback.add(key);
+    // on the blurred cover white wins unless the cover is really light
+    if (!own && contrastRatio('#FFFFFF', back) >= 3) return '#FFFFFF';
     return bestTextColor(back, '#FFFFFF', '#141414');
   };
   const col = {
@@ -196,7 +210,7 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
   const items: Prim[] = [];
   if (own) items.push({ type: 'rect', ...page, fill, role: 'band' });
   else {
-    items.push({ type: 'bgimage', ...page, key: 'sf-blur', fill, role: 'cover-bleed' });
+    items.push({ type: 'bgimage', ...page, key: 'gallery-blur', fill, role: 'cover-bleed' });
     if (dk > 0) items.push({ type: 'rect', ...page, fill: '#000000', opacity: dk, role: 'band' });
   }
   const { cover, boxX, boxW, u } = p;
@@ -223,7 +237,7 @@ export function galleryStyle(m: Metrics, input: LayoutInput, f: Frame): LayoutPa
   if (artist) {
     const room = boxW - (dateW ? dateW + 0.03 * u : 0);
     const nominal = p.headCap / capH;
-    const size = Math.max(nominal * 0.45, Math.min(nominal, (nominal * room) / m.width(artist, hface, nominal)));
+    const size = Math.max(nominal * 0.34, Math.min(nominal, (nominal * room * 0.999) / m.width(artist, hface, nominal)));
     // a smaller name stays centred on the height a normal one has
     txt(ellipsize(m, artist, hface, size, room), boxX, textTop + (p.headCap + capH * size) / 2, hface, size, col.artist, 'artist');
   }

@@ -165,7 +165,7 @@ export function DesignPanel({
   const square = design.sfBackground === 'blur' || design.sfBackground === 'solid' || design.sfBackground === 'gallery';
   /** Gallery has a fixed arrangement: the controls that move parts around do nothing there */
   const gallery = design.sfBackground === 'gallery';
-  const normalDarken = gallery ? 8 : 25;
+  const normalDarken = gallery ? 0 : 25;
   return (
     <div className="panel">
         <div className="sf-box">
