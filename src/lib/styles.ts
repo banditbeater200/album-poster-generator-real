@@ -1,11 +1,9 @@
-import { LAYOUTS } from '../config/layouts';
+import { SF_TYPES } from '../config/sfTypes';
 import { DEFAULT_DESIGN, type Design } from './model';
 import type { KeyValue } from './projects';
 
 /** The parts of a Design that make up a "series style". Everything else (advisory badge, sticker) stays per poster. */
 export const STYLE_FIELDS = [
-  'layoutId',
-  'templateId',
   'fontPairId',
   'sizeId',
   'customWidthCm',
@@ -79,7 +77,7 @@ export function writeStyles(kv: KeyValue, list: StylePreset[]): void {
 /** Size and margins: ready-made styles leave these alone so a poster keeps its own paper size. */
 const SIZE_FIELDS: readonly string[] = ['sizeId', 'customWidthCm', 'customHeightCm', 'bleedMm', 'safeMm'];
 
-/** A built-in style: only the look (layout, colours, fonts, options), never the paper size. */
+/** A built-in style: only the look (type, colours, fonts, options), never the paper size. */
 export interface ReadyStyle extends Partial<StyleFields> {
   id: string;
   name: string;
@@ -92,14 +90,10 @@ function ready(id: string, name: string, patch: Partial<Design>): ReadyStyle {
   return s;
 }
 
-/** Ready-made styles, always in the style lists: one per layout, plus a few Spotify-style looks. */
-export const READY_STYLES: ReadyStyle[] = [
-  ready('spotify', 'Spotify style — blurred cover', { layoutId: 'spotify', sfBackground: 'blur' }),
-  ready('spotify-full', 'Spotify style — full image', { layoutId: 'spotify', sfBackground: 'full' }),
-  ready('spotify-fade', 'Spotify style — fade', { layoutId: 'spotify', sfBackground: 'fade' }),
-  ready('spotify-solid', 'Spotify style — solid colour', { layoutId: 'spotify', sfBackground: 'solid' }),
-  ...LAYOUTS.filter((l) => l.id !== 'spotify').map((l) => ready(l.id, l.label, { layoutId: l.id })),
-];
+/** Ready-made styles, always in the style lists: one per poster type. Ids stay as they were. */
+export const READY_STYLES: ReadyStyle[] = SF_TYPES.map((t) =>
+  ready(t.id === 'blur' ? 'spotify' : `spotify-${t.id}`, t.label, { sfBackground: t.id }),
+);
 
 export function isReadyStyle(id: string): boolean {
   return id.startsWith('ready:');

@@ -422,33 +422,9 @@ p.ok {
 .row button {
   flex: 1;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 4px;
-  font-size: 12px;
-}
-.tile.on,
 .font-opt.on {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.tile-swatch {
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  border-radius: 4px;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 18px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 .fonts {
   display: grid;
@@ -741,25 +717,6 @@ button.icon {
 }
 
 /* Sync between computers */
-button.sync-pill {
-  align-self: flex-start;
-  width: auto;
-  display: inline-block;
-  margin-top: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 13px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-button.sync-pill.on {
-  color: var(--ok);
-  border-color: var(--ok);
-  font-weight: 600;
-}
-.sync-row {
-  margin: 14px 0;
-}
 .sync-steps {
   margin: 8px 0 12px;
   padding-left: 22px;

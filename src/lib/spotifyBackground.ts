@@ -271,9 +271,9 @@ export async function rampImage(hex: string, dir: 'v' | 'h', frac: number): Prom
   return toBlob(c, 'image/png');
 }
 
-/** The cover colours the Spotify style needs for this design, or null for other layouts / no cover. */
+/** The cover colours the Spotify style needs for this design, or null without a cover. */
 export async function bgSampleFor(design: Design, cover: { bytes: Uint8Array; mime: string } | null): Promise<BgSample | null> {
-  if (design.layoutId !== 'spotify' || !cover) return null;
+  if (!cover) return null;
   try {
     const size = resolveSize(design.sizeId, design.customWidthCm, design.customHeightCm);
     return sampleBackground(await prepareCover(cover.bytes, cover.mime), size.widthMm, size.heightMm);

@@ -15,7 +15,7 @@ import {
   runSync,
   SYNC_DESC,
   type SyncState,
-  setSyncOn,
+  syncAll,
   writeSync,
 } from '../src/lib/sync';
 
@@ -44,7 +44,7 @@ const index = (posters: Record<string, number>, removed: CloudIndex['removed'] =
 });
 
 describe('planSync', () => {
-  it('sends only the posters switched on', () => {
+  it('sends the posters listed as synced', () => {
     const plan = planSync([proj('a', 10), proj('b', 10), proj('c', 10)], state({ on: { a: 1, c: 1 } }), emptyIndex());
     expect(plan.push.sort()).toEqual(['a', 'c']);
     expect(Object.keys(plan.index.posters).sort()).toEqual(['a', 'c']);
@@ -64,21 +64,19 @@ describe('planSync', () => {
     expect(plan.push).toEqual([]);
   });
 
-  it('turning sync off removes it from the cloud but keeps it here', () => {
-    const s = setSyncOn(state({ on: { a: 1 } }), ['a'], false, 50);
-    expect(s.on).toEqual({});
-    const plan = planSync([proj('a', 10)], s, index({ a: 10 }));
-    expect(plan.dropFiles).toEqual(['a']);
-    expect(plan.index.posters).toEqual({});
-    expect(plan.index.removed.a).toEqual({ at: 50, deleted: false });
+  it('every poster takes part, also ones once switched off', () => {
+    const s = syncAll(state({ on: { a: 1 }, pending: { b: { at: 5, deleted: false }, d: { at: 5, deleted: true } }, lastSync: 100 }), [proj('a', 10), proj('b', 10), proj('c', 10)], 50);
+    expect(s.on).toEqual({ a: 1, b: 101, c: 101 });
+    expect(s.pending).toEqual({ d: { at: 5, deleted: true } });
+    const plan = planSync([proj('a', 10), proj('b', 10), proj('c', 10)], s, index({ a: 10 }, { b: { at: 50, deleted: false } }));
+    expect(plan.push.sort()).toEqual(['b', 'c']);
     expect(plan.deleteLocal).toEqual([]);
   });
 
-  it('a poster taken out of sync elsewhere stays here, out of sync', () => {
+  it('sync switched off elsewhere in an older version: it syncs again', () => {
     const plan = planSync([proj('a', 10)], state({ on: { a: 1 }, lastSync: 5 }), index({}, { a: { at: 50, deleted: false } }));
-    expect(plan.unsync).toEqual(['a']);
-    expect(plan.deleteLocal).toEqual([]);
-    expect(plan.push).toEqual([]);
+    expect(plan.push).toEqual(['a']);
+    expect(plan.index.removed).toEqual({});
   });
 
   it('a poster deleted elsewhere is deleted here too', () => {
@@ -89,22 +87,22 @@ describe('planSync', () => {
     expect(here.deleteLocal).toEqual(['a']);
   });
 
-  it('keeps a poster edited here after it was deleted elsewhere', () => {
+  it('keeps and sends a poster edited here after it was deleted elsewhere', () => {
     const plan = planSync([proj('a', 90)], state({ on: { a: 1 }, lastSync: 5 }), index({}, { a: { at: 50, deleted: true } }));
     expect(plan.deleteLocal).toEqual([]);
-    expect(plan.unsync).toEqual(['a']);
-  });
-
-  it('switching sync on again after a removal sends it again', () => {
-    const plan = planSync([proj('a', 10)], state({ on: { a: 99 }, lastSync: 50 }), index({}, { a: { at: 40, deleted: false } }));
     expect(plan.push).toEqual(['a']);
     expect(plan.index.removed.a).toBeUndefined();
   });
 
-  it('deleting a poster that was never synced sends nothing', () => {
-    const s = markDeleted(state({ on: { a: 1 } }), ['b'], 50);
-    expect(s.pending).toEqual({});
-    expect(s.on).toEqual({ a: 1 });
+  it('never deletes a poster that is new or restored on this device', () => {
+    const s = syncAll(state({ lastSync: 50 }), [proj('a', 10)], 60);
+    const plan = planSync([proj('a', 10)], s, index({}, { a: { at: 40, deleted: true } }));
+    expect(plan.deleteLocal).toEqual([]);
+    expect(plan.push).toEqual(['a']);
+  });
+
+  it('a poster deleted during its very first sync is still deleted everywhere', () => {
+    expect(markDeleted(state(), ['b'], 50).pending).toEqual({ b: { at: 50, deleted: true } });
   });
 });
 
@@ -204,20 +202,20 @@ describe('runSync with a pretend GitHub', () => {
     await expect(connect(gh.f, 'nope')).rejects.toThrow(/didn’t accept the key/);
   });
 
-  it('moves chosen posters from the laptop to the PC, and edits back', async () => {
+  it('moves every poster from the laptop to the PC, and edits back', async () => {
     const gh = fakeGitHub();
     const laptopLocal = [proj('p1', 10, 'First'), proj('p2', 10, 'Second'), proj('p3', 10, 'Third')];
-    let laptop = setSyncOn(await connect(gh.f, 'good'), ['p1', 'p3'], true);
+    let laptop = await connect(gh.f, 'good');
     const r1 = await runSync(laptop, laptopLocal, deps(gh.f));
     laptop = r1.state;
-    expect(r1.sent).toBe(2);
-    expect(Object.keys(gh.gists.get('g1')!.files).sort()).toEqual(['index.json', posterFile('p1'), posterFile('p3')]);
+    expect(r1.sent).toBe(3);
+    expect(Object.keys(gh.gists.get('g1')!.files).sort()).toEqual(['index.json', posterFile('p1'), posterFile('p2'), posterFile('p3')]);
 
     let pc = await connect(gh.f, 'good');
     const r2 = await runSync(pc, [], deps(gh.f));
     pc = r2.state;
-    expect(r2.pulled.map((p) => p.project.album.title).sort()).toEqual(['First', 'Third']);
-    expect(Object.keys(pc.on).sort()).toEqual(['p1', 'p3']);
+    expect(r2.pulled.map((p) => p.project.album.title).sort()).toEqual(['First', 'Second', 'Third']);
+    expect(Object.keys(pc.on).sort()).toEqual(['p1', 'p2', 'p3']);
 
     // edit on the PC, then the laptop picks it up
     const pcLocal = r2.pulled.map((p) => p.project);
@@ -230,7 +228,7 @@ describe('runSync with a pretend GitHub', () => {
 
   it('reads big files that GitHub cuts short', async () => {
     const gh = fakeGitHub({ truncateOver: 50 });
-    let s = setSyncOn(await connect(gh.f, 'good'), ['p1'], true);
+    let s = await connect(gh.f, 'good');
     const big: CloudPoster = { project: proj('p1', 10), cover: { bytes: new Uint8Array(5000).fill(7), mime: 'image/jpeg', uploaded: true } };
     s = (await runSync(s, [big.project], { fetch: gh.f, loadPoster: async () => big })).state;
     const other = await runSync(await connect(gh.f, 'good'), [], deps(gh.f));
@@ -240,7 +238,7 @@ describe('runSync with a pretend GitHub', () => {
 
   it('a deletion reaches the other computer', async () => {
     const gh = fakeGitHub();
-    let a = setSyncOn(await connect(gh.f, 'good'), ['p1'], true, 1);
+    let a = await connect(gh.f, 'good');
     a = (await runSync(a, [proj('p1', 10)], deps(gh.f))).state;
     let b = (await runSync(await connect(gh.f, 'good'), [], deps(gh.f))).state;
     a = markDeleted(a, ['p1']);
@@ -254,7 +252,7 @@ describe('runSync with a pretend GitHub', () => {
 
   it('one poster failing does not stop the others', async () => {
     const gh = fakeGitHub();
-    const s = setSyncOn(await connect(gh.f, 'good'), ['p1', 'p2'], true);
+    const s = await connect(gh.f, 'good');
     const r = await runSync(s, [proj('p1', 10), proj('p2', 10)], {
       fetch: gh.f,
       loadPoster: async (p) => {
@@ -267,5 +265,15 @@ describe('runSync with a pretend GitHub', () => {
     const idx = JSON.parse(gh.gists.get('g1')!.files['index.json']);
     expect(Object.keys(idx.posters)).toEqual(['p2']);
     expect(r.state.on.p1).toBeDefined(); // tried again next time
+  });
+
+  it('one damaged poster on GitHub does not stop the others', async () => {
+    const gh = fakeGitHub();
+    await runSync(await connect(gh.f, 'good'), [proj('p1', 10), proj('p2', 10)], deps(gh.f));
+    gh.gists.get('g1')!.files[posterFile('p1')] = '{oops';
+    const r = await runSync(await connect(gh.f, 'good'), [], deps(gh.f));
+    expect(r.pulled.map((p) => p.project.id)).toEqual(['p2']);
+    expect(r.failed).toHaveLength(1);
+    expect(Object.keys(JSON.parse(gh.gists.get('g1')!.files['index.json']).posters).sort()).toEqual(['p1', 'p2']);
   });
 });

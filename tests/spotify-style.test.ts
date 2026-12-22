@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { FONT_PAIRS } from '../src/config/fonts';
-import { getLayout, LAYOUTS } from '../src/config/layouts';
+import { getSfType, SF_TYPES } from '../src/config/sfTypes';
 import { SIZE_PRESETS } from '../src/config/sizes';
 import { contrastRatio, hsl } from '../src/lib/color';
 import { renderPdf } from '../src/lib/export/pdf';
@@ -36,7 +36,7 @@ const album = (n: number, discs = false): AlbumData => ({
   spotifyUrl: '',
 });
 
-const sf = (d: Partial<Design> = {}): Design => ({ ...DEFAULT_DESIGN, layoutId: 'spotify', ...d });
+const sf = (d: Partial<Design> = {}): Design => ({ ...DEFAULT_DESIGN, ...d });
 
 type Text = Extract<Prim, { type: 'text' }>;
 const texts = (l: Layout, role?: string) => l.items.filter((p): p is Text => p.type === 'text' && (!role || p.role === role));
@@ -96,9 +96,24 @@ function check(l: Layout, n: number, where: 'safe' | 'trim' = 'safe', o: { left?
 }
 
 describe('Spotify style: config and saved designs', () => {
-  it('is the second layout', () => {
-    expect(LAYOUTS[1].id).toBe('spotify');
-    expect(getLayout('spotify').label).toBe('Spotify style');
+  it('has four poster types; anything unknown is the blurred cover', () => {
+    expect(SF_TYPES.map((t) => t.id)).toEqual(['blur', 'full', 'fade', 'solid']);
+    expect(getSfType('fade').label).toBe('Fade');
+    expect(getSfType('nope').id).toBe('blur');
+  });
+  it('posters saved with a removed layout open in the Spotify style and lose nothing', () => {
+    const saved = { ...DEFAULT_DESIGN, layoutId: 'vinyl', templateId: 'dark', fontPairId: 'bebas', sizeId: 'A4' } as Design;
+    const d = normalizeProject({ id: 'x', design: saved }).design;
+    expect(d).toEqual(saved);
+    const draw = (x: Design) => buildLayout(testFonts(), album(12), x, PAL, null, { bgSample: SAMPLE });
+    expect(draw(d)).toEqual(draw(sf({ fontPairId: 'bebas', sizeId: 'A4' })));
+    check(draw(d), 12);
+  });
+  it('switching the type keeps every other setting', () => {
+    const mine = sf({ sfDarken: 40, sfSwap: true, sfTitleSize: 120, sizeId: 'A3' });
+    for (const t of SF_TYPES) expect({ ...mine, sfBackground: t.id }).toMatchObject({ sfDarken: 40, sfSwap: true, sfTitleSize: 120, sizeId: 'A3' });
+    const sigs = SF_TYPES.map((t) => JSON.stringify(buildLayout(testFonts(), album(9), { ...mine, sfBackground: t.id }, PAL, null, { bgSample: SAMPLE }).items));
+    expect(new Set(sigs).size).toBe(4);
   });
   it('old saves get the new defaults; style fields include the Spotify options', () => {
     const old = { ...DEFAULT_DESIGN } as Partial<Design>;
@@ -200,7 +215,7 @@ describe('Spotify style: every preset × font pair × track count × background'
   it('fade / solid: fill colour from the cover (darkened)', () => {
     const f = buildLayout(testFonts(), album(12), sf({ sfBackground: 'fade', sfDarken: 0 }), PAL, null, { bgSample: SAMPLE });
     expect(f.items.find((p) => p.type === 'rect' && p.role === 'band')).toMatchObject({ fill: SAMPLE.bottom });
-    expect(f.items.some((p) => p.type === 'bgimage' && p.key === `ramp-v:${SAMPLE.bottom}:1`)).toBe(true);
+    expect(f.items.some((p) => p.type === 'bgimage' && p.key.startsWith(`ramp-v:${SAMPLE.bottom}:`))).toBe(true);
     const s = buildLayout(testFonts(), album(12), sf({ sfBackground: 'solid', sfDarken: 0 }), PAL, null, { bgSample: SAMPLE });
     expect(s.items.find((p) => p.type === 'rect' && p.role === 'band')).toMatchObject({ fill: SAMPLE.edge });
   });
@@ -464,16 +479,16 @@ describe('Spotify style PDF', () => {
   });
 });
 
-describe('overlays in every layout', () => {
+describe('overlays on every poster type', () => {
   it('Parental Advisory badge: inside the safe area, never over text, drawn last', () => {
     const m = testFonts();
     let placed = 0;
     let total = 0;
-    for (const lay of LAYOUTS) {
+    for (const lay of SF_TYPES) {
       for (const corner of ['tl', 'tr', 'bl', 'br'] as const) {
         for (const size of ['50x70', 'A4', '30x40']) {
           for (const n of [0, 12, 30]) {
-            const l = buildLayout(m, album(n), { ...DEFAULT_DESIGN, layoutId: lay.id, sizeId: size, advisory: true, advisoryCorner: corner, textureId: 'paper' }, PAL, null, { bgSample: SAMPLE });
+            const l = buildLayout(m, album(n), { ...DEFAULT_DESIGN, sfBackground: lay.id, sizeId: size, advisory: true, advisoryCorner: corner, textureId: 'paper' }, PAL, null, { bgSample: SAMPLE });
             const badge = l.items.filter((p) => role(p) === 'advisory' || role(p) === 'advisory-text');
             total++;
             if (!badge.length) continue;
@@ -508,6 +523,22 @@ describe('overlays in every layout', () => {
     const tall = stickerRect(500, 700, { x: 50, y: 50, size: 100, aspect: 3 })!;
     expect(tall.h).toBeCloseTo(700);
     expect(stickerRect(500, 700, { x: 50, y: 50, size: 20, aspect: 0 })).toBeNull();
+  });
+});
+
+describe('Fade: no line where the cover ends', () => {
+  it('the fade is fully opaque before the cover edge and covers past it, at every size', () => {
+    for (const preset of SIZE_PRESETS) {
+      for (const [w, h] of [[0, 0], [100, 50]]) {
+        const l = buildLayout(testFonts(), album(20), sf({ sfBackground: 'fade', ...(w ? { sizeId: 'custom', customWidthCm: w, customHeightCm: h } : { sizeId: preset.id }) }), PAL, null, { bgSample: SAMPLE });
+        const c = l.items.find((p) => p.type === 'cover') as Extract<Prim, { type: 'cover' }>;
+        const r = l.items.find((p) => p.type === 'bgimage') as Extract<Prim, { type: 'bgimage' }>;
+        const [, dir, frac] = /^ramp-([vh]):#[0-9a-f]{6}:([\d.]+)$/i.exec(r.key)!;
+        const [start, len, edge] = dir === 'v' ? [r.y, r.h, c.y + c.h] : [r.x, r.w, c.x + c.w];
+        expect(start + len * Number(frac)).toBeLessThan(edge - 0.5);
+        expect(start + len).toBeGreaterThan(edge + 0.5);
+      }
+    }
   });
 });
 
@@ -568,7 +599,7 @@ describe('Spotify style: arrange and text options', () => {
   it('old saves get the new defaults and the options are part of a saved style', () => {
     for (const k of ['sfTitleFont', 'sfTitleSize', 'sfTrackSize', 'sfDetailSize', 'sfUpperTitle', 'sfUpperTracks', 'sfAlign', 'sfCoverSize', 'sfCoverPos', 'sfSwap'])
       expect(STYLE_FIELDS).toContain(k);
-    const d = normalizeProject({ id: 'x', design: { layoutId: 'spotify' } as Design }).design;
+    const d = normalizeProject({ id: 'x', design: { sizeId: 'A4' } as Design }).design;
     expect(d).toMatchObject({ sfTitleFont: 'same', sfTitleSize: 100, sfAlign: 'right', sfCoverSize: 100, sfCoverPos: 'auto', sfSwap: false });
   });
 });

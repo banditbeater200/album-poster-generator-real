@@ -10,6 +10,7 @@ import { SearchBox } from './components/SearchBox';
 import { SourcesPanel } from './components/SourcesPanel';
 import { StylePanel } from './components/StylePanel';
 import { ThemeToggle } from './components/ThemeToggle';
+import { TypePicker } from './components/TypePicker';
 import { WallView } from './components/WallView';
 import { MockupView } from './components/MockupView';
 import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
@@ -36,7 +37,7 @@ import { applyStyle, READY_STYLES, readStyles, STYLES_KEY, type StylePreset, sty
 import { zipSequential } from './lib/zip';
 import { deleteSticker, getSticker, prepareSticker, putSticker, type StoredSticker } from './lib/stickerStore';
 import { textureImage } from './lib/textures';
-import { markDeleted, readSync, runSync, setSyncOn, SYNC_KEY, type CloudPoster, type SyncResult, type SyncState, writeSync, connect as connectSync } from './lib/sync';
+import { markDeleted, readSync, runSync, SYNC_KEY, type CloudPoster, type SyncResult, type SyncState, writeSync, connect as connectSync } from './lib/sync';
 import './wall.css';
 
 type Tab = 'edit' | 'design' | 'export' | 'sources';
@@ -49,7 +50,7 @@ const DEMO_ALBUM: AlbumData = {
   ...EMPTY_ALBUM,
   title: 'Search for an album',
   artist: 'Your poster appears here',
-  tracks: ['Type an artist and album above', 'Tap a result', 'Adjust template, font and size', 'Download the PDF'].map(
+  tracks: ['Type an artist and album above', 'Tap a result', 'Choose a poster type, font and size', 'Download the PDF'].map(
     (title) => ({ title }),
   ),
 };
@@ -106,7 +107,7 @@ export default function App() {
   const [wallCovers, setWallCovers] = useState<Record<string, Cover | null>>({});
   /** Spotify style posters on the Wall: their cover colours and generated background images */
   const [wallSf, setWallSf] = useState<Record<string, { sample: BgSample | null; images: PosterImages }>>({});
-  /** colours sampled from the cover for the Spotify style layout (null for other layouts) */
+  /** colours sampled from the cover for the poster background (null without a cover) */
   const [bgSample, setBgSample] = useState<BgSample | null>(null);
   /** generated images the open poster draws (Spotify background, texture, sticker) */
   const [posterImages, setPosterImages] = useState<PosterImages | null>(null);
@@ -134,6 +135,11 @@ export default function App() {
   const [syncBusy, setSyncBusy] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<{ kind: 'notice' | 'error' | 'warn'; text: string } | null>(null);
   const syncRunning = useRef(false);
+  /** each poster's version (updatedAt) at the last sync since the site was opened */
+  const syncedAt = useRef(new Map<string, number>());
+  const lastTry = useRef({ at: 0, failed: false });
+  const statusRef = useRef(status);
+  statusRef.current = status;
   const syncRef = useRef(sync);
   syncRef.current = sync;
   const projectsRef = useRef(projects);
@@ -277,10 +283,10 @@ export default function App() {
   }, [album.spotifyUrl]);
 
   // Spotify style: sample the cover's colours for this page shape
-  const sampleKey = design.layoutId === 'spotify' ? `${design.sizeId}|${design.customWidthCm}|${design.customHeightCm}` : '';
+  const sampleKey = `${design.sizeId}|${design.customWidthCm}|${design.customHeightCm}`;
   useEffect(() => {
     let alive = true;
-    if (!sampleKey || !cover) {
+    if (!cover) {
       setBgSample(null);
       return;
     }
@@ -513,7 +519,7 @@ export default function App() {
     if (!stay) setView('poster');
   }
 
-  /** Delete posters by hand: synced ones are deleted on the other computers at the next sync */
+  /** Delete posters by hand: with sync on they are deleted on the other devices too */
   function deleteProjects(ids: string[]) {
     setSync((s) => (s ? markDeleted(s, ids) : s));
     removeProjects(ids);
@@ -628,14 +634,14 @@ export default function App() {
     return { project: p, ...(cover ? { cover } : {}), ...(st ? { sticker: st } : {}) };
   }
 
-  /** Puts posters from the other computers into this one */
+  /** Puts posters from the other devices into this one */
   async function applySync(r: SyncResult, before: Project[]) {
     const was = new Map(before.map((p) => [p.id, p.updatedAt]));
     const taken: Project[] = [];
     for (const cp of r.pulled) {
       const id = cp.project.id;
       const now = projectsRef.current.find((p) => p.id === id);
-      // edited here while the sync was running: keep this computer's version
+      // edited here while the sync was running: keep this device's version
       if (now && now.updatedAt !== was.get(id)) continue;
       if (cp.cover) await putCover(id, cp.cover);
       else await deleteCover(id);
@@ -675,18 +681,29 @@ export default function App() {
     return taken.length;
   }
 
-  /** Send and take synced posters. quiet: started on its own, so only problems are shown. */
+  /** Posters ready to sync (not the ones still loading their album) */
+  const syncable = () => projectsRef.current.filter((p) => statusRef.current[p.id] !== 'Loading…');
+
+  /** Anything here the other devices don't have yet? */
+  const hasUnsynced = () =>
+    !!syncRef.current &&
+    (Object.keys(syncRef.current.pending).length > 0 || syncable().some((p) => syncedAt.current.get(p.id) !== p.updatedAt));
+
+  /** Send and take posters. quiet: started on its own, so only problems are shown. */
   async function syncNow(quiet = false, start?: SyncState) {
     const s = start ?? syncRef.current;
     if (!s || syncRunning.current) return;
     syncRunning.current = true;
+    lastTry.current = { at: Date.now(), failed: true };
     setSyncBusy('Checking GitHub…');
     if (!quiet) setSyncMsg(null);
     try {
-      const before = projectsRef.current;
+      const before = syncable();
       const r = await runSync(s, before, { fetch: (...a) => fetch(...a), loadPoster: cloudPoster, progress: setSyncBusy });
       const got = await applySync(r, before);
-      // keep anything switched on, off or deleted while the sync was running
+      syncedAt.current = new Map([...before, ...r.pulled.map((c) => c.project)].map((p) => [p.id, p.updatedAt]));
+      lastTry.current.failed = false;
+      // keep anything deleted while the sync was running
       setSync((cur) => {
         if (!cur) return null;
         const on = { ...r.state.on };
@@ -697,18 +714,16 @@ export default function App() {
             delete on[id];
           }
         }
-        for (const [id, v] of Object.entries(cur.on)) if (s.on[id] !== v) on[id] = v;
         return { ...r.state, on, pending };
       });
       const parts: string[] = [];
       if (r.sent) parts.push(`sent ${r.sent}`);
       if (got) parts.push(`got ${got}`);
-      if (r.deleteLocal.length) parts.push(`deleted ${r.deleteLocal.length} (deleted on another computer)`);
-      if (r.unsync.length) parts.push(`${r.unsync.length} no longer synced (switched off on another computer)`);
+      if (r.deleteLocal.length) parts.push(`deleted ${r.deleteLocal.length} (deleted on another device)`);
       if (r.failed.length) {
         setSyncMsg({
           kind: 'warn',
-          text: `Synced, but couldn’t send: ${r.failed.map((x) => `${x.name} (${x.reason})`).join('; ')}. It will be tried again next time.`,
+          text: `Synced, except for: ${r.failed.map((x) => `${x.name} (${x.reason})`).join('; ')}. It will be tried again next time.`,
         });
       } else if (!quiet || parts.length) {
         setSyncMsg({ kind: 'notice', text: parts.length ? `Synced: ${parts.join(', ')}.` : 'Synced. Everything is up to date.' });
@@ -734,11 +749,6 @@ export default function App() {
       setSyncMsg({ kind: 'error', text: (e as Error).message });
       setSyncBusy(null);
     }
-  }
-
-  function setPostersSynced(ids: string[], on: boolean) {
-    setSync((s) => (s ? setSyncOn(s, ids, on) : s));
-    if (on) setSyncMsg({ kind: 'notice', text: 'Tap Sync now to send it, or it goes the next time you open My posters.' });
   }
 
   async function exportBackup() {
@@ -780,27 +790,28 @@ export default function App() {
     }
   }
 
-  // Sync on its own when My posters is opened (at most once a minute)
+  // Sync on its own: when the site is opened, and again when you come back to it
   useEffect(() => {
-    if (view !== 'collection' || !syncRef.current) return;
-    const last = syncRef.current.lastSync ?? 0;
-    if (Date.now() - last > 60_000) void syncNow(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
-
-  // Leaving the site with unsent changes to synced posters: try to send them
-  useEffect(() => {
+    void syncNow(true);
     const on = () => {
-      const s = syncRef.current;
-      if (document.visibilityState !== 'hidden' || !s) return;
-      const last = s.lastSync ?? 0;
-      const changed = Object.keys(s.pending).length || projectsRef.current.some((p) => p.id in s.on && p.updatedAt > last);
-      if (changed) void syncNow(true);
+      if (document.visibilityState === 'hidden') {
+        // leaving with changes the other devices don't have yet: try to send them
+        if (hasUnsynced()) void syncNow(true);
+      } else if (Date.now() - lastTry.current.at > 60_000) void syncNow(true);
     };
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ...and shortly after a change (after a failed try, wait longer)
+  const syncIdle = !!sync && !syncBusy;
+  useEffect(() => {
+    if (!syncIdle || !hasUnsynced()) return;
+    const t = setTimeout(() => void syncNow(true), lastTry.current.failed ? 300_000 : 8_000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projects, status, syncIdle]);
 
   // Wall: load covers of all saved posters, one at a time
   useEffect(() => {
@@ -814,7 +825,7 @@ export default function App() {
         const c = await coverForProject(p);
         if (alive) setWallCovers((w) => ({ ...w, [p.id]: c }));
         else if (c) URL.revokeObjectURL(c.url);
-        if (alive && c && p.design.layoutId === 'spotify') {
+        if (alive && c) {
           const sample = await bgSampleFor(p.design, c);
           await loadFaces(fontRegistry, requiredFaces(p.design)).catch(() => undefined);
           const l = buildLayout(fontRegistry, p.album, p.design, c.palette, null, { bgSample: sample });
@@ -906,7 +917,7 @@ export default function App() {
           onCancelZip={() => zipCtrl.current?.abort()}
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
-          sync={sync ? { login: sync.login, lastSync: sync.lastSync, on: sync.on } : null}
+          sync={sync ? { login: sync.login, lastSync: sync.lastSync } : null}
           syncBusy={syncBusy}
           syncMsg={syncMsg}
           onConnect={connectGitHub}
@@ -915,7 +926,6 @@ export default function App() {
             setSync(null);
             setSyncMsg({ kind: 'notice', text: 'Disconnected. Your posters are still here.' });
           }}
-          onSetSync={setPostersSynced}
         />
       )}
 
@@ -984,6 +994,7 @@ export default function App() {
               )}
               {tab === 'design' && layout && (
                 <>
+                  <TypePicker design={design} cover={cover} bgSample={bgSample} onPick={(id) => patchDesign({ sfBackground: id })} />
                   <StylePanel
                     styles={styles}
                     onSave={(name) => setStyles((l) => [...l, styleFrom(design, name, newId())])}

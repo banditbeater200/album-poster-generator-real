@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { getFontPair } from '../config/fonts';
+import { getSfType } from '../config/sfTypes';
 import { resolveSize } from '../config/sizes';
-import { getTemplate } from '../config/templates';
 import type { StylePreset } from '../lib/styles';
-import { StyleOptions } from './StyleOptions';
 
 interface Props {
   styles: StylePreset[];
@@ -13,28 +12,18 @@ interface Props {
 }
 
 export function describeStyle(s: StylePreset): string {
-  return `${getTemplate(s.templateId).label} · ${getFontPair(s.fontPairId).label.split(' — ')[0]} · ${
+  return `${getSfType(s.sfBackground).label} · ${getFontPair(s.fontPairId).label.split(' — ')[0]} · ${
     resolveSize(s.sizeId, s.customWidthCm, s.customHeightCm).label
   }`;
 }
 
-/** Use a ready-made or saved style on the open poster, save the current look, and delete saved ones. */
+/** Save the current look under a name, use a saved one on the open poster, and delete saved ones. */
 export function StylePanel({ styles, onSave, onApply, onDelete }: Props) {
   const [name, setName] = useState('');
-  const [pick, setPick] = useState('');
   return (
     <div className="panel style-panel">
-      <h3>Styles</h3>
-      <p className="muted small">Pick a ready-made look, or save this one to give a whole wall of posters the same style.</p>
-      <div className="apply-row">
-        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Style to use">
-          <option value="">Choose a style…</option>
-          <StyleOptions styles={styles} />
-        </select>
-        <button type="button" disabled={!pick} onClick={() => onApply(pick)}>
-          Use
-        </button>
-      </div>
+      <h3>Saved styles</h3>
+      <p className="muted small">Save this look under a name to give a whole wall of posters the same style.</p>
       <form
         className="search-row"
         onSubmit={(e) => {

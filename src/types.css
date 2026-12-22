@@ -1,0 +1,106 @@
+/* Poster type picker (top of the Design tab). UI chrome only uses the theme variables from styles.css. */
+.type-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.type-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.type-tile.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+.type-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.type-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 5 / 7;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.type-thumb > span {
+  position: absolute;
+}
+.tt-back,
+.tt-cover {
+  background-size: cover;
+  background-position: center;
+}
+.tt-back {
+  display: none;
+  inset: -12%;
+}
+.tt-cover {
+  left: 6%;
+  right: 6%;
+  top: 4.5%;
+  aspect-ratio: 1;
+}
+.tt-shade {
+  display: none;
+  left: 0;
+  right: 0;
+}
+.type-thumb.blur .tt-back {
+  display: block;
+  filter: blur(6px) brightness(0.75);
+}
+.type-thumb.full .tt-back {
+  display: block;
+  inset: 0;
+}
+.type-thumb.full .tt-cover {
+  display: none;
+}
+.type-thumb.full .tt-shade {
+  display: block;
+  top: 50%;
+  bottom: 0;
+  background-image: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+}
+.type-thumb.fade .tt-cover {
+  left: 0;
+  right: 0;
+  top: 0;
+}
+.type-thumb.fade .tt-shade {
+  display: block;
+  top: 42%;
+  height: 30%;
+}
+.tt-text {
+  left: 8%;
+  right: 8%;
+  bottom: 6%;
+  height: 16%;
+  display: flex;
+  justify-content: space-between;
+}
+/* tracklist lines and title lines: white with a dark edge, readable on any cover colour */
+.tt-text i {
+  width: 36%;
+  background: repeating-linear-gradient(rgba(255, 255, 255, 0.9) 0 1px, rgba(0, 0, 0, 0.25) 1px 2px, transparent 2px 4px);
+}
+.tt-text i:last-child {
+  width: 42%;
+  background: repeating-linear-gradient(rgba(255, 255, 255, 0.95) 0 2px, rgba(0, 0, 0, 0.25) 2px 3px, transparent 3px 6px);
+}
+.type-desc {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}

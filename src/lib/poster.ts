@@ -1,7 +1,7 @@
 import { facesOf, getFontPair } from '../config/fonts';
 import { ADVISORY_FACES } from './layouts/extras';
+import { getSfType } from '../config/sfTypes';
 import { resolveSize } from '../config/sizes';
-import { getTemplate } from '../config/templates';
 import type { Metrics } from './fonts';
 import type { BgSample, Layout } from './layout';
 import { textureDef, textureOpacity } from './textures';
@@ -37,12 +37,10 @@ export function buildLayout(
   const pal = palette && palette.length ? palette : NEUTRAL_PALETTE;
   const opts = { clean: design.cleanTitles, noFeat: design.removeFeat };
   return layoutWith(m, {
-    layoutId: design.layoutId,
     widthMm: size.widthMm,
     heightMm: size.heightMm,
     bleedMm: Math.max(0, design.bleedMm),
     safeMm: Math.max(0, design.safeMm),
-    colors: getTemplate(design.templateId).colors(pal),
     palette: pal,
     fonts: getFontPair(design.fontPairId),
     title: applyTitleOptions(album.title, opts),
@@ -54,15 +52,9 @@ export function buildLayout(
         duration: design.showDurations && t.durationMs ? formatDuration(t.durationMs) : undefined,
         ...(t.disc ? { disc: t.disc } : {}),
       })),
-    footer: [
-      { label: 'Released', value: album.releaseDate },
-      { label: 'Length', value: totalRuntime(album) },
-      { label: 'Label', value: album.label },
-      { label: 'Genre', value: album.genre },
-    ],
     spotify,
     sf: {
-      background: (['blur', 'full', 'fade', 'solid'] as const).includes(design.sfBackground) ? design.sfBackground : 'blur',
+      background: getSfType(design.sfBackground).id,
       darken: design.sfDarken,
       titleColor: design.sfTitleColor,
       detailColor: design.sfDetailColor,
@@ -119,7 +111,7 @@ function pct(v: unknown, min: number, max: number): number {
 /** The Spotify-style title face, when a separate title font is picked (null = the normal one). */
 export function sfTitleFace(design: Design): string | null {
   const id = design.sfTitleFont;
-  return design.layoutId === 'spotify' && id && id !== 'same' ? getFontPair(id).title : null;
+  return id && id !== 'same' ? getFontPair(id).title : null;
 }
 
 /** Every font face a poster with this design needs loaded before it can be laid out. */

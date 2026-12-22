@@ -9,11 +9,11 @@ For personal use.
 ## What it does
 
 - **Search** iTunes (MusicBrainz is the automatic fallback, or pick it directly). No accounts, no API keys.
-- **Poster layout:** square cover, divider, title and artist, 5 colour swatches taken from the cover,
-  a numbered tracklist in 1–3 columns that never overflows (the font shrinks or a column is added),
-  a footer with release date, length, label and genre, and an optional scannable Spotify code.
-- **Templates:** Light, Dark, Colour-match (background taken from the cover, with readable text) and Pure white.
-- **Fonts:** 5 open-licence (OFL) pairs, embedded in the PDF.
+- **Spotify-style posters:** cover art with a matching background, numbered tracklist (a second column is added and
+  the text shrinks when needed, so it never overflows), artist and title, release date, running time, Spotify bars or
+  a scannable code, and 5 colour blocks taken from the cover.
+- **Four poster types:** Blurred cover, Full image, Fade and Solid colour. Switch any time without losing other settings.
+- **Fonts:** 11 open-licence (OFL) pairs, embedded in the PDF.
 - **Everything is editable:** title, artist, tracks, date, length, label, genre. *Clean titles* removes
   “(Remastered 2011)” and “- Deluxe Edition”. *Remove “(feat. …)”* is separate.
 - **Your own cover:** upload a higher-resolution image to replace the fetched one.
@@ -32,7 +32,7 @@ For personal use.
 - **My posters:** every album you pick is saved automatically on your device (covers included, even ones you
   uploaded). Open any of them again later.
 - **Add many at once:** on *My posters*, search and tap as many albums as you like. They load one after another.
-- **Series style:** in *Design → Series style*, save the current template, fonts, size and margins under a name
+- **Series style:** in *Design → Saved styles*, save the current poster type, fonts, size and margins under a name
   (for example "Living room"). Use it on one poster, or select several posters in *My posters* and press *Apply style*.
 - **Download all:** select posters in *My posters* and download all their PDFs as one ZIP file. They are made one
   at a time, so it works on a phone too.

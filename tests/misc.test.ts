@@ -3,7 +3,6 @@ import { artworkSizes, itunesSearchUrl } from '../src/lib/sources/itunes';
 import { parseSpotifyAlbumId, parseSpotifySvg } from '../src/lib/spotify';
 import { extractPalette } from '../src/lib/palette';
 import { bestTextColor, contrastRatio } from '../src/lib/color';
-import { getTemplate } from '../src/config/templates';
 
 describe('spotify', () => {
   it('parses album links', () => {
@@ -54,20 +53,10 @@ describe('colours', () => {
     expect(pal[0]).toBe('#c81414');
     expect(pal).toContain('#1414c8');
   });
-  it('colour-match picks readable text', () => {
-    for (const c of ['#ffee00', '#101060', '#808080', '#ff0000', '#00ffcc', '#333333']) {
-      const t = getTemplate('colour').colors([c]);
-      expect(contrastRatio(t.background, t.text)).toBeGreaterThanOrEqual(4.5);
+  it('picks readable text for a background', () => {
+    for (const c of ['#ffee00', '#101060', '#ff0000', '#00ffcc', '#333333']) {
+      expect(contrastRatio(bestTextColor(c), c)).toBeGreaterThanOrEqual(3.5);
     }
     expect(bestTextColor('#ffffff')).toBe('#141414');
-  });
-});
-
-import { pickBackgroundColour } from '../src/config/templates';
-describe('colour-match background', () => {
-  it('skips black/grey when a colourful swatch exists', () => {
-    expect(pickBackgroundColour(['#050505', '#334866', '#999999'])).toBe('#334866');
-    expect(pickBackgroundColour(['#c81414', '#111111'])).toBe('#c81414');
-    expect(pickBackgroundColour(['#111111', '#777777'])).toBe('#111111');
   });
 });

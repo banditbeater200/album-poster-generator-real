@@ -55,7 +55,7 @@ function sampleOrFallback(s: BgSample | null, palette: string[]): BgSample {
 }
 
 /** The flat colour behind the text block (after darkening) and the page fill for fade/solid. */
-export function sfBackdrop(sf: SpotifyStyleInput, palette: string[], W: number, H: number): { behind: string; fill: string } {
+export function sfBackdrop(sf: Pick<SpotifyStyleInput, 'background' | 'darken' | 'sample'>, palette: string[], W: number, H: number): { behind: string; fill: string } {
   const s = sampleOrFallback(sf.sample, palette);
   const dk = Math.min(70, Math.max(0, Number(sf.darken) || 0)) / 100;
   const dark = (c: string) => mix(c, '#000000', dk);
@@ -566,6 +566,13 @@ function drawRight(m: Metrics, input: LayoutInput, plan: RightPlan, right: numbe
 
 type DesignFn = (m: Metrics, input: LayoutInput, f: Frame) => LayoutParts;
 
+/**
+ * 'Fade': the ramp is fully opaque a little before the cover ends and carries on past its edge, so
+ * the edge itself is always covered (ending exactly on it left a thin line of cover showing).
+ */
+const FADE_OVER = 1.1;
+const FADE_KEY = (dir: 'v' | 'h', fill: string) => `ramp-${dir}:${fill}:${(0.94 / FADE_OVER).toFixed(3)}`;
+
 export const spotifyStyle: DesignFn = (m, input, f) => {
   const { W, H, b, safe } = f;
   const sf = input.sf ?? SF_DEFAULTS;
@@ -696,13 +703,13 @@ export const spotifyStyle: DesignFn = (m, input, f) => {
         const c: Rect = { x: -b, y: -b, w: W + 2 * b, h: Math.max(1, Math.min(W + 2 * b, textTop - gapCT * 0.4 + b)) };
         items.push({ type: 'cover', ...c, fill: coverFill, role: 'cover-bleed' });
         const fh = Math.min(c.h * 0.5, H * 0.14);
-        items.push({ type: 'bgimage', x: c.x, y: c.y + c.h - fh, w: c.w, h: fh + 0.01, key: `ramp-v:${fill}:1`, fill, role: 'band' });
+        items.push({ type: 'bgimage', x: c.x, y: c.y + c.h - fh, w: c.w, h: fh * FADE_OVER, key: FADE_KEY('v', fill), fill, role: 'band' });
         dpiCover = coverFootprint(c);
       } else {
         const c: Rect = { x: -b, y: -b, w: Math.max(1, Math.min(H + 2 * b, boxL - gapCT * 0.4 + b)), h: H + 2 * b };
         items.push({ type: 'cover', ...c, fill: coverFill, role: 'cover-bleed' });
         const fw = Math.min(c.w * 0.5, W * 0.14);
-        items.push({ type: 'bgimage', x: c.x + c.w - fw, y: c.y, w: fw + 0.01, h: c.h, key: `ramp-h:${fill}:1`, fill, role: 'band' });
+        items.push({ type: 'bgimage', x: c.x + c.w - fw, y: c.y, w: fw * FADE_OVER, h: c.h, key: FADE_KEY('h', fill), fill, role: 'band' });
         dpiCover = coverFootprint(c);
       }
       break;
