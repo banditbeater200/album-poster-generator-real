@@ -66,3 +66,18 @@
   font-size: 14px;
   text-decoration: underline;
 }
+
+.gate-field {
+  display: flex;
+  gap: 8px;
+}
+.gate-field .gate-input {
+  flex: 1;
+  min-width: 0;
+}
+.gate-show {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+}

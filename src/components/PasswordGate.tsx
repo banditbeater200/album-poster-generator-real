@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { hasSubtleCrypto, isUnlocked, lock, rememberUnlock, verifyPassword } from '../lib/auth';
+import { hasSubtleCrypto, isUnlocked, lock, rememberUnlock, verifyTyped } from '../lib/auth';
 import '../gate.css';
 
 const STORED_HASH = (import.meta.env.VITE_PASSWORD_HASH ?? '').trim();
@@ -10,26 +10,27 @@ export function PasswordGate({ children }: { children: ReactNode }) {
   const [remember, setRemember] = useState(true);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [show, setShow] = useState(false);
 
   if (unlocked) return <>{children}</>;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (checking || !password) return;
+    if (checking || !password.trim()) return;
     if (!hasSubtleCrypto()) {
       setError('This page must be opened over https.');
       return;
     }
     setChecking(true);
     setError(null);
-    const ok = await verifyPassword(password, STORED_HASH);
+    const ok = await verifyTyped(password, STORED_HASH);
     setChecking(false);
     if (ok) {
       rememberUnlock(STORED_HASH, remember);
       setPassword('');
       setUnlocked(true);
     } else {
-      setError('Wrong password');
+      setError('Wrong password. Tap Show to check what you typed: capitals and numbers must match.');
     }
   }
 
@@ -40,20 +41,34 @@ export function PasswordGate({ children }: { children: ReactNode }) {
         <label className="gate-label" htmlFor="gate-password">
           Password
         </label>
-        <input
-          id="gate-password"
-          className="gate-input"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setError(null);
-          }}
-          aria-invalid={!!error}
-          aria-describedby={error ? 'gate-error' : undefined}
-        />
+        <div className="gate-field">
+          <input
+            id="gate-password"
+            className="gate-input"
+            type={show ? 'text' : 'password'}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(null);
+            }}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'gate-error' : undefined}
+          />
+          <button
+            type="button"
+            className="gate-show"
+            aria-pressed={show}
+            aria-label={show ? 'Hide password' : 'Show password'}
+            onClick={() => setShow((v) => !v)}
+          >
+            {show ? 'Hide' : 'Show'}
+          </button>
+        </div>
         <label className="gate-remember">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           <span>Remember this device</span>
@@ -63,7 +78,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
             {error}
           </p>
         )}
-        <button type="submit" className="gate-button" disabled={checking || !password}>
+        <button type="submit" className="gate-button" disabled={checking || !password.trim()}>
           {checking ? 'Checking…' : 'Unlock'}
         </button>
       </form>
