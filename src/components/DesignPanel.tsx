@@ -5,6 +5,7 @@ import { dpiLevel, effectiveDpi } from '../lib/dpi';
 import type { Layout } from '../lib/layout';
 import { DEFAULT_DESIGN, type Design } from '../lib/model';
 import { NEUTRAL_PALETTE } from '../lib/poster';
+import { FontList } from './FontList';
 import { Switch } from './Switch';
 import { NumberField } from './NumberField';
 import { StickerPanel } from './StickerPanel';
@@ -308,24 +309,7 @@ export function DesignPanel({
         </div>
 
       <h3>Fonts</h3>
-      <div className="fonts">
-        {FONT_PAIRS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`font-opt ${design.fontPairId === f.id ? 'on' : ''}`}
-            aria-pressed={design.fontPairId === f.id}
-            onClick={() => onDesign({ fontPairId: f.id })}
-          >
-            <span style={{ fontFamily: `"${f.title}", system-ui` }} className="font-title">
-              Discovery
-            </span>
-            <span style={{ fontFamily: `"${f.body}", system-ui` }} className="font-body">
-              {f.label}
-            </span>
-          </button>
-        ))}
-      </div>
+      <FontList value={design.fontPairId} onPick={(id) => onDesign({ fontPairId: id })} />
 
       <h3>Size</h3>
       <select value={design.sizeId} onChange={(e) => onDesign({ sizeId: e.target.value })} aria-label="Poster size">
