@@ -14,7 +14,7 @@ import { TypePicker } from './components/TypePicker';
 import { ConnectAsk } from './components/ConnectDevice';
 import { WallView } from './components/WallView';
 import { MockupView } from './components/MockupView';
-import { ALL_FACES, facesOf, getFontPair } from './config/fonts';
+import { facesOf, getFontPair } from './config/fonts';
 import { buildBackup, parseBackup } from './lib/backup';
 import { type Cover, coverFromBytes, coverFromFile } from './lib/cover';
 import { UpscalePanel } from './components/UpscalePanel';
@@ -27,7 +27,7 @@ import { type AlbumData, type AlbumRef, DEFAULT_DESIGN, type Design, EMPTY_ALBUM
 import { buildLayout, fileNameFor, requiredFaces } from './lib/poster';
 import { buildPosterImages, type ExtraImages, imageSignature, type PosterImages, stickerAspectOf } from './lib/posterImages';
 import { bgSampleFor } from './lib/spotifyBackground';
-import type { BgSample } from './lib/layout';
+import type { BgSample, Layout } from './lib/layout';
 import { coverForProject, thumbFromCover } from './lib/projectCover';
 import { pdfForProject } from './lib/projectPdf';
 import { extrasForProject, posterCanvasForProject } from './lib/projectRaster';
@@ -155,25 +155,23 @@ export default function App() {
   const projectsRef = useRef(projects);
   projectsRef.current = projects;
 
-  // Fonts: load the selected pair (needed for measuring), then the rest in the background
+  // Fonts: only what the open poster needs (the font list and the Wall load theirs when shown)
   const pair = getFontPair(design.fontPairId);
   const faces = requiredFaces(design);
   const facesKey = faces.join(',');
   useEffect(() => {
     let alive = true;
     loadFaces(fontRegistry, facesKey.split(','))
-      .then(() => alive && setFontsReady((n) => n + 1))
+      .then(() => {
+        if (!alive) return;
+        setFontError(undefined);
+        setFontsReady((n) => n + 1);
+      })
       .catch((e) => alive && setFontError(String(e.message ?? e)));
     return () => {
       alive = false;
     };
   }, [facesKey]);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      loadFaces(fontRegistry, ALL_FACES).then(() => setFontsReady((n) => n + 1), () => undefined);
-    }, 1500);
-    return () => clearTimeout(t);
-  }, []);
 
   // The open poster's cover after a reload: IndexedDB first (keeps uploaded covers), else its URL
   useEffect(() => {
@@ -308,12 +306,19 @@ export default function App() {
   }, [sampleKey, cover]);
 
   const stickerAspect = stickerAspectOf(extraImages);
-  const layout = useMemo(() => {
+  const freshLayout = useMemo(() => {
     if (!facesKey.split(',').every((f) => fontRegistry.has(f))) return null;
     return buildLayout(fontRegistry, album, design, cover?.palette, spotify, { bgSample, stickerAspect });
     // fontsReady re-runs this once the fonts have arrived
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [album, design, cover, spotify, facesKey, fontsReady, bgSample, stickerAspect]);
+
+  // While a newly picked font is still loading, the poster stays as it was
+  const lastLayout = useRef<{ id: string | null; layout: Layout } | null>(null);
+  useEffect(() => {
+    if (freshLayout) lastLayout.current = { id: currentId, layout: freshLayout };
+  }, [freshLayout, currentId]);
+  const layout = freshLayout ?? (lastLayout.current?.id === currentId ? lastLayout.current.layout : null);
 
   // Generated images (blurred background, fades, texture, sticker) for the preview
   const imgSig = layout ? imageSignature(layout) : '';
@@ -845,11 +850,22 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projects, status, syncIdle]);
 
+  // Wall: load the fonts its posters use (again when a style changes them)
+  const wallFaces = view === 'wall' ? Array.from(new Set(projects.flatMap((p) => requiredFaces(p.design)))).sort().join(',') : '';
+  useEffect(() => {
+    if (!wallFaces) return;
+    let alive = true;
+    // one by one, so a font that fails doesn't hold back the other posters
+    for (const f of wallFaces.split(',')) loadFaces(fontRegistry, [f]).then(() => alive && setFontsReady((n) => n + 1), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [wallFaces]);
+
   // Wall: load covers of all saved posters, one at a time
   useEffect(() => {
     if (view !== 'wall') return;
     let alive = true;
-    loadFaces(fontRegistry, ALL_FACES).then(() => alive && setFontsReady((n) => n + 1), () => undefined);
     (async () => {
       for (const p of projects) {
         if (!alive) return;
@@ -985,7 +1001,7 @@ export default function App() {
             <section className="card preview-card" ref={previewRef}>
               {busy && <div className="busy">{busy}</div>}
               {notice && <p className={notice.kind}>{notice.text}</p>}
-              {fontError && <p className="error">Fonts failed to load: {fontError}. Reload the page.</p>}
+              {fontError && <p className="error">Fonts failed to load: {fontError}. Check your internet and reload the page.</p>}
               <div className="preview-wrap">
                 {layout ? (
                   <PosterSvg className="poster" layout={layout} coverUrl={cover?.url} showGuides={showGuides} images={posterImages} maxVh={78} />
@@ -1066,11 +1082,12 @@ export default function App() {
                 </>
               )}
               {tab === 'export' &&
-                layout &&
                 (isDemo ? (
                   <p className="muted">Search for an album first.</p>
+                ) : !freshLayout ? (
+                  <p className="muted">Loading fonts…</p>
                 ) : (
-                  <ExportPanel layout={layout} album={album} design={design} cover={cover} extraImages={extraImages} />
+                  <ExportPanel layout={freshLayout} album={album} design={design} cover={cover} extraImages={extraImages} />
                 ))}
               {tab === 'sources' && <SourcesPanel />}
             </section>
